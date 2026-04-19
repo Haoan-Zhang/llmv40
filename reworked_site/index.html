@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>大模型的预训练 + Fine-tuning + RAG + 多模态与计算机视觉</title>
+<style>
+    :root{
+      --bg:#111214;--panel:#181a1f;--panel2:#1f2229;--line:#2c313b;--text:#f3f4f6;--muted:#a1a1aa;--accent:#8b8cf8;--accent2:#bfc1ff;--chip:#23262d;--sidebar:250px;--content:960px;
+    }
+    *{box-sizing:border-box}
+    html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:14px/1.75 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;scroll-behavior:smooth}
+    body{overflow-x:hidden}
+    a{color:#cfd2ff;text-decoration:none}
+    img{max-width:100%;display:block}
+    .shell{display:grid;grid-template-columns:var(--sidebar) minmax(0,1fr);min-height:100vh}
+    .sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:#0e0f12;border-right:1px solid var(--line);padding:18px 14px 28px}
+    .brand{font-size:14px;font-weight:800;line-height:1.45;margin-bottom:6px}
+    .sub{font-size:11.5px;color:var(--muted);line-height:1.55;margin-bottom:16px}
+    .nav-title{font-size:11px;color:#c7c9d1;text-transform:uppercase;letter-spacing:.08em;margin:14px 0 8px 8px}
+    .nav a{display:block;padding:8px 10px;border-radius:10px;color:#e5e7eb;margin:2px 0;border:1px solid transparent}
+    .nav a:hover{background:#191b20;border-color:#2d313a}
+    .nav a.active{background:linear-gradient(180deg,#26283a,#1c1e2a);border-color:#3d4160;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+    .nav small{display:block;color:var(--muted);font-size:11px;line-height:1.4;margin-top:2px}
+    .main{min-width:0}
+    .topbar{position:sticky;top:0;z-index:50;backdrop-filter:blur(8px);background:rgba(17,18,20,.85);border-bottom:1px solid var(--line)}
+    .topinner{max-width:var(--content);margin:0 auto;padding:14px 28px;display:flex;justify-content:space-between;gap:16px;align-items:center}
+    .eyebrow{font-size:11px;color:var(--accent2);text-transform:uppercase;letter-spacing:.1em;margin-bottom:4px}
+    .title{font-size:24px;line-height:1.25;margin:0;font-weight:800}
+    .desc{font-size:12px;color:var(--muted);margin-top:5px}
+    .mode-switch{display:flex;gap:8px;flex-wrap:wrap}
+    .mode-switch button{background:#20222a;border:1px solid #373a45;color:#f3f4f6;border-radius:999px;padding:9px 14px;font-size:12px;cursor:pointer}
+    .mode-switch button.active{background:linear-gradient(180deg,#8b8cf8,#6f74ff);border-color:#8b8cf8;color:#0f1020;font-weight:700}
+    .content{max-width:var(--content);margin:0 auto;padding:24px 28px 80px}
+    .section{display:none}
+    .section.active{display:block}
+    .section-head{margin:0 0 16px}
+    .chapter-tag{display:inline-block;font-size:11px;color:#c7c9d1;border:1px solid #30343d;background:#181a20;border-radius:999px;padding:4px 10px;margin-bottom:10px}
+    .section-head h2{font-size:28px;line-height:1.22;margin:0 0 8px}
+    .section-head p{margin:0;color:var(--muted)}
+    .card,.form-card,.output-card,.memo-card,.info-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;margin:0 0 18px}
+    .card p{margin:0 0 14px;color:#ececf1}
+    .card p:last-child{margin-bottom:0}
+    .tabs{display:flex;gap:10px;margin:18px 0 18px;flex-wrap:wrap}
+    .tabs button{background:var(--chip);border:1px solid #363843;color:var(--text);border-radius:10px;padding:9px 14px;font-size:12px;cursor:pointer}
+    .tabs button.active{background:linear-gradient(180deg,#8b8cf8,#6f74ff);border-color:#8b8cf8;color:#0f1020;font-weight:700}
+    .pane{display:none}
+    .pane.active{display:block}
+    .figure{background:var(--panel2);border:1px solid var(--line);border-radius:16px;padding:14px;margin:16px 0 20px}
+    .figure img{width:100%;height:auto;border-radius:10px;background:white;object-fit:contain;max-height:420px;margin:auto}
+    .figure.small img{max-height:300px}
+    .caption{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.6}
+    
+    .formula{overflow-x:auto;background:#17181c;border:1px solid #2e3138;border-radius:14px;padding:16px 18px;margin:14px 0 18px}
+    .formula-math{font:600 18px/1.7 "Times New Roman",Georgia,serif;color:#f7f7fb;white-space:pre-wrap}
+    .formula p{margin:10px 0 0;color:#d9dbe2;font-size:12px}
+    .callout{background:#141821;border:1px solid #30384a;border-radius:14px;padding:16px 18px;margin:16px 0 18px}
+    .callout h4{margin:0 0 8px;font-size:16px}
+    .callout ul{margin:0;padding-left:18px}
+    .callout li{margin:0 0 8px;color:#ececf1}
+
+    .codeblock{position:relative;background:#0f1117;border:1px solid #2b2f3a;border-radius:16px;margin:16px 0 18px;overflow:hidden}
+    .codehead{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #272a31;background:#151822}
+    .lang{font-size:11px;color:#c7cad4;text-transform:uppercase;letter-spacing:.08em}
+    .copy-btn{background:#242731;border:1px solid #393d4a;color:#f4f4f5;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer}
+    pre{margin:0;padding:14px 16px 16px;overflow:auto;font:12.5px/1.7 "SFMono-Regular",Consolas,"Liberation Mono",Menlo,Monaco,monospace;color:#e6edf3}
+    pre code, code[class*="language-"], pre[class*="language-"]{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,Monaco,monospace!important;font-variant-ligatures:none;font-size:12.5px!important;line-height:1.7!important;font-weight:400!important}
+    .token.comment,.token.prolog,.token.doctype,.token.cdata{color:#8b949e!important} .token.keyword{color:#ff7b72!important} .token.function{color:#d2a8ff!important} .token.string{color:#a5d6ff!important} .token.number,.token.boolean{color:#79c0ff!important} .token.operator,.token.punctuation{color:#c9d1d9!important} .token.class-name,.token.builtin{color:#ffa657!important}
+    .qa-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+    .qa-toolbar p{margin:0;color:var(--muted);font-size:12px}
+    .qa-toolbar button,.secondary-btn{background:#20222a;border:1px solid #373a45;color:#f3f4f6;border-radius:10px;padding:8px 12px;font-size:12px;cursor:pointer}
+    details.qa, details.resume-detail{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0 18px;margin:0 0 12px;overflow:hidden}
+    details.qa[open], details.resume-detail[open]{background:#1d1f24}
+    details.qa summary, details.resume-detail summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:700}
+    details.qa summary::-webkit-details-marker, details.resume-detail summary::-webkit-details-marker{display:none}
+    .answer{padding:0 0 18px;color:#eaecf1} .answer p{margin:0 0 12px}
+    table.compare{width:100%;border-collapse:collapse;margin:14px 0 6px;background:#17181c;border:1px solid #2e3138;border-radius:16px;overflow:hidden;display:block}
+    table.compare thead, table.compare tbody{display:table;width:100%;table-layout:fixed}
+    table.compare th,table.compare td{padding:12px 10px;border-bottom:1px solid #2e3138;vertical-align:top;text-align:left;font-size:13px}
+    table.compare th{color:#f5f5ff;background:#1e2026}
+    .resume-layout{display:flex;flex-direction:column;gap:18px}
+    .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+    .field{display:flex;flex-direction:column;gap:7px}
+    .field label{font-size:12px;color:#cfd3dc;font-weight:600}
+    .field input,.field textarea{width:100%;background:#14161b;border:1px solid #30333c;color:var(--text);border-radius:12px;padding:11px 12px;font:13px/1.6 Inter, ui-sans-serif, system-ui, sans-serif;outline:none}
+    .field textarea{min-height:120px;resize:vertical}
+    .field input:focus,.field textarea:focus,.memo-textarea:focus{border-color:#6f74ff;box-shadow:0 0 0 3px rgba(111,116,255,.15)}
+    .full{grid-column:1 / -1}
+    .inline-note,.status,.memo-meta{font-size:12px;color:var(--muted)}
+    .action-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px}
+    .primary-btn{border-radius:12px;padding:10px 14px;font-size:12px;cursor:pointer;border:1px solid #8b8cf8;background:linear-gradient(180deg,#8b8cf8,#6f74ff);color:#0f1020;font-weight:700}
+    .extract-grid{display:grid;grid-template-columns:repeat(2,minmax(240px,1fr));gap:12px}
+    .extract-card{background:#17181c;border:1px solid #2e3138;border-radius:16px;padding:14px 16px}
+    .extract-card h4,.output-card h3{margin:0 0 10px;font-size:18px}
+    .extract-card .k{font-size:12px;color:var(--muted);margin-bottom:6px}
+    .extract-card .v{font-size:15px;font-weight:700;word-break:break-word}
+    .extract-list{margin:0;padding-left:18px}
+    .extract-list li{margin:0 0 10px;color:#ececf1}
+    .score-wrap.single{display:grid;grid-template-columns:1fr;max-width:280px;gap:12px}
+    .score-chip{background:#17181c;border:1px solid #2e3138;border-radius:16px;padding:16px}
+    .score-chip .k{font-size:12px;color:var(--muted)}
+    .score-chip .v{font-size:64px;font-weight:800;line-height:1}
+    .verdict-grid{display:grid;grid-template-columns:repeat(2,minmax(220px,1fr));gap:12px;margin:14px 0 18px}
+    .verdict-card{background:#17181c;border:1px solid #2e3138;border-radius:16px;padding:14px 16px;min-height:108px;display:flex;flex-direction:column;justify-content:space-between}
+    .verdict-card .label{font-size:12px;color:var(--muted);margin-bottom:10px}
+    .verdict-card .value{font-size:18px;line-height:1.45;font-weight:800;color:#f7f7fb;word-break:break-word;display:block}
+    .resume-detail-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:16px 0 14px}
+    .resume-detail-area{display:grid;gap:14px}
+    .memo-card{display:none}
+    .memo-card.active{display:block}
+    .memo-textarea{width:100%;min-height:160px;resize:vertical;background:#12141a;border:1px solid #31343c;color:var(--text);border-radius:14px;padding:12px 14px;font:13px/1.7 Inter,ui-sans-serif,system-ui,sans-serif;outline:none}
+    .memo-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px}
+    .memo-modal{position:fixed;inset:0;background:rgba(4,6,10,.62);display:none;align-items:flex-start;justify-content:center;padding:72px 24px 24px;z-index:1200}
+    .memo-modal.open{display:flex}
+    .memo-modal-panel{width:min(920px,100%);max-height:calc(100vh - 96px);overflow:auto;background:#14161c;border:1px solid #30343d;border-radius:22px;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+    .memo-modal-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px 20px;border-bottom:1px solid #2f323a;position:sticky;top:0;background:#14161c;z-index:2}
+    .memo-summary-list{display:grid;gap:10px;padding:18px 20px}
+    .memo-summary-item{background:#17181c;border:1px solid #2d3038;border-radius:14px;padding:12px 14px}
+    .memo-summary-item button{all:unset;cursor:pointer;color:#eef0f5;font-weight:700;display:block;margin-bottom:6px}
+    .memo-summary-item .preview{color:#cfd3dc;font-size:12px;line-height:1.7;white-space:pre-wrap}
+    .memo-empty{color:var(--muted);font-size:12px;padding:10px 20px 20px}
+    @media (max-width:980px){.shell{grid-template-columns:1fr} .sidebar{position:relative;height:auto;border-right:none;border-bottom:1px solid var(--line)} .topinner,.content{padding-left:18px;padding-right:18px} .form-grid,.extract-grid,.verdict-grid{grid-template-columns:1fr} .score-chip .v{font-size:52px} }
+  
+    .caption .source-note{display:block;margin-top:6px;color:#6b7280;font-size:12px}
+</style>
+<link href="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/themes/prism-tomorrow.min.css" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-core.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/prismjs@1.29.0/components/prism-python.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<div class="brand">安先生带您速通大模型面试经验及核心技术栈</div>
+<div class="sub">声明：本网站由美国西北大学 Robert R. McCormick School of Engineering and Applied Science 毕业生 Haoan Z. 同学开发与部署，现在为测试阶段，并未真正上线。</div>
+<div class="nav-title">功能模块</div><nav class="nav"><a data-target="sec-14" href="#sec-14">专属于你的简历评分专家<small>AI 识别教育、实习、项目与技术栈，再做强约束评分</small></a></nav>
+<div class="nav-title">第一章 · 大模型预训练</div><nav class="nav"><a data-target="sec-0" href="#sec-0">第一章导言<small>为什么预训练是能力底座</small></a><a data-target="sec-1" href="#sec-1">1. Transformer 预训练架构<small>结构总览、三条预训练路线、基础目标函数</small></a><a data-target="sec-2" href="#sec-2">2. 编码器部分<small>双向表征、注意力、多头机制、BERT 路线</small></a><a data-target="sec-3" href="#sec-3">3. 解码器部分<small>自回归生成、因果掩码、decoder-only 主流逻辑</small></a><a data-target="sec-4" href="#sec-4">4. MoE（专家混合模型）<small>稀疏激活、路由、容量与工程代价</small></a><a data-target="sec-5" href="#sec-5">5. 不同大模型的预训练架构<small>BERT、T5、GPT、Llama、BLOOM、Mixtral 对比</small></a></nav>
+<div class="nav-title">第二章 · Fine-tuning 技术</div><nav class="nav"><a data-target="sec-6" href="#sec-6">1. 全参数微调<small>为什么不再是默认选项</small></a><a data-target="sec-7" href="#sec-7">2. LoRA<small>低秩增量、rank、注入位置</small></a><a data-target="sec-8" href="#sec-8">3. QLoRA<small>4-bit 量化、NF4、double quant</small></a><a data-target="sec-9" href="#sec-9">4. Adapter Tuning<small>瓶颈模块与任务隔离</small></a><a data-target="sec-10" href="#sec-10">5. Prefix-Tuning<small>prefix key/value、生成任务</small></a><a data-target="sec-11" href="#sec-11">6. Prompt Tuning<small>soft prompt、scale 效应</small></a><a data-target="sec-12" href="#sec-12">7. P-Tuning v2<small>deep prompt、prompt encoder</small></a><a data-target="sec-13" href="#sec-13">8. IA³<small>激活缩放与极致轻量化</small></a></nav>
+<div class="nav-title">第三章 · RAG（检索增强生成）</div><nav class="nav"><a data-target="sec-15" href="#sec-15">第三章导言<small>RAG 为什么是外部知识能力核心</small></a><a data-target="sec-16" href="#sec-16">1. RAG 概述与数学形式<small>检索器、生成器、隐变量视角</small></a><a data-target="sec-17" href="#sec-17">2. 系统组成与文档预处理<small>数据源、解析、chunking</small></a><a data-target="sec-18" href="#sec-18">3. Embedding、向量库与检索排序<small>向量化、Faiss、相似度搜索</small></a><a data-target="sec-19" href="#sec-19">4. 生成阶段与评估<small>Prompt 组装、指标与坏例分析</small></a><a data-target="sec-20" href="#sec-20">5. Graph RAG<small>实体关系图、社区摘要</small></a><a data-target="sec-21" href="#sec-21">6. Agentic RAG<small>规划、分解、工具调用</small></a><a data-target="sec-22" href="#sec-22">7. Query Rewrite<small>查询改写与多路召回</small></a><a data-target="sec-23" href="#sec-23">8. HyDE<small>假想文档驱动召回</small></a><a data-target="sec-24" href="#sec-24">9. RAG-Fusion<small>多路召回与 RRF 融合</small></a><a data-target="sec-25" href="#sec-25">10. 企业级 RAG 工程优化<small>权限、缓存、监控、治理</small></a></nav>
+<div class="nav-title">第四章 · 多模态与计算机视觉</div><nav class="nav"><a data-target="sec-26" href="#sec-26">第四章导言<small>从视觉表征到多模态大模型</small></a><a data-target="sec-27" href="#sec-27">1. 多模态基础概念与核心任务<small>理解、对齐、生成三类任务</small></a><a data-target="sec-28" href="#sec-28">2. 图像表示学习与经典视觉模型<small>CNN 特征层次与可迁移表征</small></a><a data-target="sec-29" href="#sec-29">3. CNN、ResNet 与视觉特征提取<small>残差学习与深层优化</small></a><a data-target="sec-30" href="#sec-30">4. Vision Transformer（ViT）基础<small>Patch、位置编码与注意力</small></a><a data-target="sec-31" href="#sec-31">5. 图文对齐与 CLIP<small>对比学习与 zero-shot</small></a><a data-target="sec-32" href="#sec-32">6. BLIP 与视觉语言预训练<small>理解与生成统一</small></a><a data-target="sec-33" href="#sec-33">7. 多模态大模型（MLLM）基础框架<small>Vision Encoder、Projector 与 LLM</small></a><a data-target="sec-34" href="#sec-34">8. 图像描述、视觉问答与文档理解<small>Caption、VQA、OCR</small></a><a data-target="sec-35" href="#sec-35">9. 目标检测、图像分割与 OCR 基础<small>DETR、分割与 OCR 流水线</small></a><a data-target="sec-36" href="#sec-36">10. 扩散模型（Diffusion Model）与图像生成<small>前向加噪、反向去噪</small></a></nav>
+</aside>
+<main class="main">
+<div class="topbar">
+<div class="topinner">
+<div class="topmeta">
+<div class="eyebrow">章节集</div>
+<h1 class="title">大模型的预训练 + Fine-tuning + RAG + 多模态与计算机视觉</h1>
+<div class="desc">左侧按章节顺序选择小节；右侧在“概念速通 / 面经速通 / 备忘录”间切换查看。简历评分模块通过服务端 AI 接口抽取信息并评分；后续章节按教材顺序组织。</div>
+</div>
+<div class="mode-switch" id="globalMode">
+<button class="active" data-mode="concept">概念速通</button>
+<button data-mode="interview">面经速通</button>
+<button data-mode="memo" id="memo-overview-btn">备忘录</button>
+</div>
+</div>
+</div>
+<div class="content">
+<section class="section active" id="sec-14">
+<div class="section-head"><div class="chapter-tag">功能模块</div><h2>专属于你的简历评分专家</h2><p>先由 AI 识别教育背景、实习经历、项目经历和技术栈，再基于岗位 JD 做强约束评分与修改建议。</p></div>
+<div class="resume-layout">
+<div class="form-card">
+<div class="form-grid">
+<div class="field"><label>公司名称</label><input id="resume-company" placeholder="例如：字节跳动 / 腾讯 / 阿里云"/></div>
+<div class="field"><label>岗位名称</label><input id="resume-role" placeholder="例如：大模型算法工程师 / LLM 应用开发"/></div>
+<div class="field full"><label>岗位 JD</label><textarea id="resume-jd" placeholder="粘贴完整岗位 JD，越完整越好。"></textarea></div>
+<div class="field full"><label>上传简历 PDF</label><div class="action-row"><input accept="application/pdf" id="resume-pdf" type="file"/><button class="secondary-btn" id="parse-resume-pdf" type="button">上传并解析 PDF</button><span class="status" id="pdf-status">未上传</span></div></div>
+<div class="field full"><label>你的简历</label><textarea id="resume-cv" placeholder="直接粘贴纯文本简历；建议保留教育、实习、项目、技能、论文/竞赛等完整信息。" style="min-height:240px"></textarea></div>
+</div>
+<div class="action-row">
+<button class="primary-btn" id="run-resume-review" type="button">开始严格评分</button>
+<button class="secondary-btn" id="clear-resume-form" type="button">清空</button>
+<span class="status" id="resume-status">就绪</span>
+</div>
+</div>
+<div class="info-card" id="extraction-panel">
+<h3>AI 识别结果</h3>
+<div class="extract-grid">
+<div class="extract-card"><div class="k">本科学校</div><div class="v" id="extract-undergrad">无</div></div>
+<div class="extract-card"><div class="k">硕士学校</div><div class="v" id="extract-master">无</div></div>
+<div class="extract-card"><div class="k">博士学校</div><div class="v" id="extract-phd">无</div></div>
+<div class="extract-card"><div class="k">博士后学校</div><div class="v" id="extract-postdoc">无</div></div>
+</div>
+<div class="extract-grid" style="margin-top:12px">
+<div class="extract-card" style="grid-column:1/-1"><h4>实习经历</h4><ul class="extract-list" id="extract-internships"><li>尚未生成</li></ul></div>
+<div class="extract-card" style="grid-column:1/-1"><h4>项目经历</h4><ul class="extract-list" id="extract-projects"><li>尚未生成</li></ul></div>
+<div class="extract-card" style="grid-column:1/-1"><h4>技术栈</h4><div class="v" id="extract-techstack">尚未生成</div></div>
+</div>
+</div>
+<div class="output-card">
+<h3>评分面板</h3>
+<div class="score-wrap single"><div class="score-chip"><div class="k">总分</div><div class="v" id="score-total">—</div></div></div>
+<div class="verdict-grid">
+<div class="verdict-card"><div class="label">入池判断</div><div class="value" id="pool-decision-card">尚未生成</div></div>
+<div class="verdict-card"><div class="label">综合结论</div><div class="value" id="verdict-card">尚未生成</div></div>
+<div class="verdict-card"><div class="label">风险等级</div><div class="value" id="risk-card">尚未生成</div></div>
+<div class="verdict-card"><div class="label">岗位匹配</div><div class="value" id="match-card">尚未生成</div></div>
+</div>
+<div class="resume-detail-controls"><button class="secondary-btn" id="resume-expand-all" type="button">展开全部</button><button class="secondary-btn" id="resume-collapse-all" type="button">全部收回</button><span class="inline-note">点击每一项标题可单独展开 / 收起。</span></div>
+<div class="resume-detail-area" id="resume-detail-area">
+<details class="resume-detail"><summary>一句话总结</summary><ul class="extract-list" id="summary-list"><li>尚未生成</li></ul></details>
+<details class="resume-detail"><summary>核心优点</summary><ul class="extract-list" id="strength-list"><li>尚未生成</li></ul></details>
+<details class="resume-detail"><summary>主要问题</summary><ul class="extract-list" id="weakness-list"><li>尚未生成</li></ul></details>
+<details class="resume-detail"><summary>修改建议 / 改写方向</summary><ul class="extract-list" id="suggestion-list"><li>尚未生成</li></ul></details>
+<details class="resume-detail"><summary>高风险追问</summary><ul class="extract-list" id="riskq-list"><li>尚未生成</li></ul></details>
+</div>
+</div>
+</div>
+</section>
+<section class="section" id="sec-0"><div class="section-head"><div class="chapter-tag">第一章导言</div><h2>第一章导言 · 大模型预训练为什么是能力底座</h2><p>先建立阅读框架：这一章不是在讲某一个模型，而是在讲不同预训练路线为什么会出现，以及它们各自解决什么问题。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-0">概念速通</button><button class="tab-btn" data-pane="interview-0">面经速通</button></div><div class="pane active" id="concept-0"><div class="card"><p>预训练是基础模型真正形成“通用能力底座”的阶段。后续的指令微调、偏好对齐、RAG、Agent 与应用开发，大多都建立在一个已经通过大规模语料学习到语言规律、知识共现关系和基本生成能力的模型之上。理解这一章时，最重要的不是死记模型名，而是把四件事连起来：模型结构是什么，训练目标是什么，推理方式是什么，工程代价是什么。</p><p>阅读顺序建议是：先看 Transformer 总体架构，再看编码器和解码器的差别，接着理解为什么 decoder-only 成为通用大模型主流，最后再看 MoE 和不同模型路线比较。这样读下来，后续的预训练选型、微调和推理优化会顺很多。</p></div><div class="figure"><img alt="Transformer 总体结构图。" src="assets/transformer-overview-official.png"/><div class="caption">Transformer 总体结构图。<span class="source-note">来源：Vaswani et al., Attention Is All You Need（NeurIPS 2017）</span></div></div><div class="callout"><h4>这一章真正要抓住的主线</h4><ul><li>先分清结构：encoder-only、decoder-only、encoder-decoder。</li><li>再分清训练目标：MLM、CLM、text-to-text 去噪。</li><li>最后补上工程视角：推理方式、并行性、可扩展性与部署成本。</li></ul></div></div><div class="pane" id="interview-0"><div class="qa-toolbar"><p>先从总述题入手，再进入具体技术追问。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么说预训练是大模型能力底座？</summary><div class="answer"><p>因为预训练阶段决定了模型是否学会语言规律、知识统计模式和基础生成能力。后面的 SFT、RLHF、RAG 主要是在这个底座上做行为校准或任务适配，而不是从零造能力。</p></div></details><details class="qa"><summary>问题 2：学习预训练这一章时最应该抓住哪几个维度？</summary><div class="answer"><p>最应该抓结构、训练目标、信息流方向和推理形态四个维度。这样你在比较 BERT、GPT、T5、Mixtral 时，才不会只剩模型名字。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-0"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-1">
+<div class="section-head"><div class="chapter-tag">1. Transformer 预训练架构</div>
+<h2>1. Transformer 预训练架构</h2>
+<p>从原始 Transformer 出发，理解 encoder-only、decoder-only、encoder-decoder 三条主路线是如何分化出来的。</p>
+</div>
+<div class="tabs">
+<button class="tab-btn active" data-pane="concept-1">概念速通</button>
+<button class="tab-btn" data-pane="interview-1">面经速通</button>
+</div>
+<div class="pane active" id="concept-1">
+<div class="card">
+<p>Transformer 最早提出时，并不是专门为“聊天式大模型”设计的，而是为序列到序列任务设计的通用神经网络架构。它最根本的改变，是不再依赖 RNN 那种沿时间步递归传播隐藏状态的方式，而是通过注意力机制，让每个位置直接与上下文中的其他位置建立关系。这使训练更容易并行，也让长距离依赖更容易建模。</p>
+<div class="figure">
+<img alt="Transformer 总体结构图。" src="assets/transformer-overview-official.png"/>
+<div class="caption">Transformer 总体结构图。<span class="source-note">来源：Vaswani et al., Attention Is All You Need（NeurIPS 2017）</span></div>
+</div>
+<p>原始 Transformer 的核心不是“更快”这么简单，而是把序列建模方式从“按时间递推状态”改成了“通过全局关系更新表示”。也正因为原始结构同时含有编码器和解码器，后来模型才自然分化出三条预训练路线：保留编码器的 BERT 路线、保留解码器的 GPT 路线，以及保留完整 encoder-decoder 的 T5 路线。</p>
+<h4>自回归语言模型的联合概率分解</h4>
+<div class="formula"><div class="formula-math">P(x1, x2, …, xT) = P(x1) · P(x2 | x1) · P(x3 | x1, x2) · … · P(xT | x1, …, xT-1)</div><p>这条公式表达的是：一个完整序列的联合概率，可以按链式法则拆成“前缀条件下当前 token 的条件概率”的连乘。</p></div>
+<h4>自回归语言模型的训练目标函数</h4>
+<div class="formula"><div class="formula-math">L_CLM(θ) = - Σ_i=1..N Σ_t=1..T_i log Pθ(x_i,t | x_i,1 … x_i,t-1)</div><p>这里，N 表示训练样本数，T_i 表示第 i 个样本长度，x_i,t 表示第 i 个样本在位置 t 的真实 token。GPT、Llama、BLOOM 等 decoder-only 大模型的核心预训练目标都属于这一类。</p></div>
+<h4>掩码语言模型的训练目标函数</h4>
+<div class="formula"><div class="formula-math">L_MLM(θ) = - Σ_i=1..N Σ_t∈M_i log Pθ(x_i,t | x̃_i,1 … x̃_i,T_i)</div><p>其中，M_i 是第 i 个样本中被掩码的位置集合，x̃_i,1, …, x̃_i,T_i 表示掩码后的输入序列。BERT 的关键思想正是只在被遮住的位置上计算恢复损失。</p></div>
+<h4>Text-to-Text 去噪目标函数</h4>
+<div class="formula"><div class="formula-math">L_text2text(θ) = - Σ_i=1..N Σ_t=1..T_yi log Pθ(y_i,t | x̃_i, y_i,1 … y_i,t-1)</div><p>这里，x̃_i 表示被扰动后的输入，y_i 表示目标输出序列。T5 这一路线的重要性，在于它把各种 NLP 任务统一进了“输入文本到输出文本”的条件生成框架。</p></div>
+<h4>最小注意力计算示意代码</h4>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import math
+
+def scaled_dot_product_attention(Q, K, V):
+    scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(Q.size(-1))
+    weights = torch.softmax(scores, dim=-1)
+    output = torch.matmul(weights, V)
+    return output, weights
+
+batch_size = 2
+seq_len = 4
+d_k = 8
+d_v = 8
+
+Q = torch.randn(batch_size, seq_len, d_k)
+K = torch.randn(batch_size, seq_len, d_k)
+V = torch.randn(batch_size, seq_len, d_v)
+
+output, weights = scaled_dot_product_attention(Q, K, V)
+print(output.shape)
+print(weights.shape)
+</code></pre></div>
+<p>这段代码不是为了实现完整模型，而是让学生把“公式—结构—计算流程”对上：先算相关性分数，再做 softmax，再对 Value 加权汇总。</p>
+</div>
+</div>
+<div class="pane" id="interview-1">
+<div class="qa-toolbar">
+<p>默认支持折叠阅读；也可以一键切换为全览模式。</p>
+<button class="toggle-all">切换全览 / 折叠</button>
+</div>
+<details class="qa"><summary>问题 1：为什么 Transformer 能替代 RNN 成为主流预训练架构？</summary><div class="answer"><p>因为 Transformer 用注意力机制直接建模 token 之间的关系，不需要像 RNN 那样按时间步递归传播状态，所以并行性更强，长距离依赖也更容易学习。对于大规模预训练来说，这两个优点都非常关键。</p></div></details>
+<details class="qa"><summary>问题 2：原始 Transformer、BERT、GPT、T5 的关系怎么讲最清楚？</summary><div class="answer"><p>原始 Transformer 是编码器—解码器结构。BERT 保留编码器，做双向表示学习；GPT 保留解码器，做自回归生成；T5 保留完整 encoder-decoder，把任务统一成 text-to-text。它们不是彼此替代关系，而是针对不同训练目标和推理形态做出的结构选择。</p></div></details>
+<details class="qa"><summary>问题 3：为什么现在通用基础大模型大量采用 decoder-only？</summary><div class="answer"><p>因为 decoder-only 的训练目标和推理过程最一致：训练时预测下一个 token，推理时也逐 token 往后生成。这种一致性非常适合聊天、写作、代码补全和开放式生成。</p></div></details>
+<details class="qa"><summary>问题 4：原始 Transformer 的 encoder-decoder 为什么没有完全成为通用聊天大模型主流？</summary><div class="answer"><p>它并不是“不行”，而是条件生成和开放式自回归生成的最优结构未必相同。对于通用续写和对话，decoder-only 更简单，训练目标和推理形态也更统一，因此在大规模基础模型上更占优。</p></div></details>
+<details class="qa"><summary>问题 5：自回归语言建模、掩码语言建模、text-to-text 去噪三者最本质的区别是什么？</summary><div class="answer"><p>自回归语言建模是基于历史前缀预测当前 token，强调单向生成；掩码语言建模是恢复被遮住的位置，强调双向表示学习；text-to-text 去噪是从被破坏的输入恢复目标输出，强调统一的条件生成框架。它们分别对应了解码器式、编码器式和 encoder-decoder 式主流路线。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-1"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-2">
+<div class="section-head"><div class="chapter-tag">2. 编码器部分</div><h2>2. 编码器部分</h2><p>理解 encoder-only 路线为什么擅长表征学习，以及注意力、多头机制、BERT 预训练范式是怎样结合起来的。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-2">概念速通</button><button class="tab-btn" data-pane="interview-2">面经速通</button></div>
+<div class="pane active" id="concept-2">
+<div class="card">
+<p>编码器的核心职责不是“生成答案”，而是“把输入表示清楚”。在标准 Transformer 中，一个编码器层通常由多头自注意力、残差连接、层归一化和前馈网络组成。它最重要的结构特征是：每个 token 在更新表示时，都可以同时访问左侧和右侧上下文，因此它学到的是双向上下文化表示。</p>
+<div class="figure small"><img alt="编码器堆栈示意图。" src="assets/transformer-encoder-official.png"/><div class="caption">编码器堆栈示意图。<span class="source-note">来源：Vaswani et al., Attention Is All You Need（NeurIPS 2017）</span></div></div>
+<p>编码器里最核心的计算仍然是缩放点积注意力。这个公式不只是“会背就行”，而是必须理解每一步的数值含义：点积得到相关性，缩放做数值稳定，softmax 把分数变成概率分布，加权求和得到新的上下文化表示。</p>
+<div class="formula"><div class="formula-math">Attention(Q, K, V) = softmax((QKᵀ) / √d_k) · V</div><p>其中，Q 是查询矩阵，K 是键矩阵，V 是值矩阵，d_k 是键向量的维度。除以 √d_k 的目的是做尺度校正，防止维度增大后点积幅度过大，使 softmax 过于尖锐。</p></div>
+<div class="formula"><div class="formula-math">MultiHead(Q, K, V) = Concat(head1, head2, …, headh) · W_O</div></div>
+<p>BERT 的重要性，在于它把 Transformer 编码器做成了大规模双向预训练模型。它不是逐 token 做 next-token prediction，而是通过 MLM 恢复被遮住的位置，从而学到双向上下文化表征。原论文虽然还引入了 NSP，但后续研究普遍认为 BERT 真正关键的增益来自双向 MLM，而不是 NSP 本身。</p>
+<div class="figure"><img alt="BERT 预训练与微调图" src="assets/bert-pretrain-finetune-official.png"/><div class="caption">图 3. BERT 预训练与微调范式图。先在通用语料上做双向预训练，再把 learned representation 迁移到下游理解任务。<span class="source-note">来源：Devlin et al., BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding, Figure 1（NAACL 2019 / arXiv:1810.04805）</span></div></div>
+<div class="figure"><img alt="BERT 输入与任务图" src="assets/bert-inputs-official.png"/><div class="caption">图 4. BERT 的输入组织方式与典型任务头。包括 Token Embedding、Segment Embedding、Position Embedding，以及句级与 token 级任务输出形式。<span class="source-note">来源：Devlin et al., BERT, Figure 2（NAACL 2019 / arXiv:1810.04805）</span></div></div>
+<h4>最小多头自注意力实现</h4>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+import math
+
+class MultiHeadSelfAttention(nn.Module):
+    def __init__(self, hidden_size, num_heads):
+        super().__init__()
+        assert hidden_size % num_heads == 0
+        self.hidden_size = hidden_size
+        self.num_heads = num_heads
+        self.head_dim = hidden_size // num_heads
+
+        self.W_q = nn.Linear(hidden_size, hidden_size)
+        self.W_k = nn.Linear(hidden_size, hidden_size)
+        self.W_v = nn.Linear(hidden_size, hidden_size)
+        self.W_o = nn.Linear(hidden_size, hidden_size)
+
+    def forward(self, x):
+        B, T, C = x.shape
+
+        Q = self.W_q(x).view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+        K = self.W_k(x).view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+        V = self.W_v(x).view(B, T, self.num_heads, self.head_dim).transpose(1, 2)
+
+        scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(self.head_dim)
+        weights = torch.softmax(scores, dim=-1)
+        context = torch.matmul(weights, V)
+
+        context = context.transpose(1, 2).contiguous().view(B, T, C)
+        out = self.W_o(context)
+        return out
+
+x = torch.randn(2, 5, 16)
+attn = MultiHeadSelfAttention(hidden_size=16, num_heads=4)
+y = attn(x)
+print(y.shape)
+</code></pre></div>
+<p>这段代码最应该让学生看懂的是：多头并不是“换一个公式”，而是把隐藏维度拆成多个头，在多个子空间里并行计算注意力，再把结果拼接回来。</p>
+</div>
+</div>
+<div class="pane" id="interview-2">
+<div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：编码器为什么适合理解任务，而不适合开放式生成？</summary><div class="answer"><p>因为编码器在每一层都会同时利用左右上下文，所以它非常适合构造上下文化表示，用于分类、匹配和检索。但开放式生成要求当前位置不能看到未来 token，而编码器的双向信息流与这一要求冲突。</p></div></details>
+<details class="qa"><summary>问题 2：为什么注意力公式里要除以 √d_k？</summary><div class="answer"><p>当键向量维度 d_k 变大时，点积的数值幅度会显著变大，softmax 可能进入很尖锐的区域，导致梯度不稳定。除以 √d_k 本质上是在做尺度校正。</p></div></details>
+<details class="qa"><summary>问题 3：BERT 的预训练目标是什么？它学到了什么？</summary><div class="answer"><p>BERT 的核心预训练目标是 MLM，也就是恢复被遮住的 token。它学到的不是静态词向量，而是同一个 token 在不同上下文下的动态表示。</p></div></details>
+<details class="qa"><summary>问题 4：NSP 在 BERT 中到底重不重要？</summary><div class="answer"><p>BERT 原论文用了 NSP，但后续很多研究认为 NSP 不是核心贡献，真正关键的是双向掩码预训练。面试里如果只会说 NSP，而不理解 MLM 才是主干，通常说明掌握得不够深入。</p></div></details>
+<details class="qa"><summary>问题 5：多头注意力为什么比单头注意力更有表达力？</summary><div class="answer"><p>因为不同头可以在不同子空间中并行捕捉不同关系，不会把所有类型的依赖都压进同一组注意力权重里。多头机制提升的不是概念复杂度，而是表示的分工能力。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-2"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-3">
+<div class="section-head"><div class="chapter-tag">3. 解码器部分</div><h2>3. 解码器部分</h2><p>理解 decoder-only 为什么成为通用大语言模型主流，以及 causal mask、自回归损失和生成机制如何统一起来。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-3">概念速通</button><button class="tab-btn" data-pane="interview-3">面经速通</button></div>
+<div class="pane active" id="concept-3">
+<div class="card">
+<p>解码器的核心职责是：在给定历史前缀的条件下，预测下一个 token。原始 Transformer 解码器包含 masked self-attention、encoder-decoder attention 和前馈网络。到了 GPT、Llama、BLOOM 这类 decoder-only 模型中，通常不再需要 cross-attention，因为模型不是“读一段源序列再翻译输出”，而是在单一上下文流中持续自回归生成。</p>
+<div class="figure small"><img alt="解码器堆栈示意图。" src="assets/transformer-decoder-official.png"/><div class="caption">解码器堆栈示意图。<span class="source-note">来源：Vaswani et al., Attention Is All You Need（NeurIPS 2017）</span></div></div>
+<p>解码器与编码器最重要的差别，是它必须屏蔽未来信息。为此，需要引入因果掩码矩阵 M：</p>
+<div class="formula"><div class="formula-math">M(i,j) = 0  (j ≤ i);   M(i,j) = -∞  (j &gt; i)</div></div>
+<p>于是，带因果约束的自注意力写为：</p>
+<div class="formula"><div class="formula-math">MaskedAttention(Q, K, V) = softmax((QKᵀ)/√d_k + M) · V</div></div>
+<div class="formula"><div class="formula-math">L_AR(θ) = - Σ_i=1..N Σ_t=1..T_i log Pθ(x_i,t | x_i,1 … x_i,t-1)</div></div>
+<h4>最小因果掩码代码示意</h4>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import math
+
+def causal_self_attention(Q, K, V):
+    T = Q.size(-2)
+    scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(Q.size(-1))
+
+    mask = torch.triu(torch.ones(T, T, device=Q.device), diagonal=1).bool()
+    scores = scores.masked_fill(mask, float('-inf'))
+
+    weights = torch.softmax(scores, dim=-1)
+    output = torch.matmul(weights, V)
+    return output, weights
+
+Q = torch.randn(1, 4, 8)
+K = torch.randn(1, 4, 8)
+V = torch.randn(1, 4, 8)
+
+output, weights = causal_self_attention(Q, K, V)
+print(output.shape)
+print(weights)
+</code></pre></div>
+<p>这段代码中最重要的是上三角掩码：未来位置全部被遮掉，因此当前位置永远无法访问未来 token。这正是 decoder-only 自回归训练成立的前提。</p>
+</div>
+</div>
+<div class="pane" id="interview-3">
+<div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：为什么 decoder-only 能成为通用大语言模型主流？</summary><div class="answer"><p>因为 decoder-only 的训练目标和推理方式完全一致，都是根据历史前缀预测下一个 token。这种一致性非常适合开放式生成，也更容易放大 in-context learning 能力。</p></div></details>
+<details class="qa"><summary>问题 2：causal mask 到底在防什么？</summary><div class="answer"><p>它防止模型在训练时偷看未来 token。如果当前位置能看到未来答案，那么模型学到的就不是真正的自回归条件概率。</p></div></details>
+<details class="qa"><summary>问题 3：GPT-3 和 BERT 在预训练目标上最本质的区别是什么？</summary><div class="answer"><p>GPT-3 做的是单向自回归 next-token prediction，只看历史；BERT 做的是双向 MLM，可同时利用左右上下文恢复 mask 位置。两者的差别来自信息流方向和任务目标，而不是规模大小。</p></div></details>
+<details class="qa"><summary>问题 4：为什么 decoder-only 推理时可以边写边生成，而 encoder-only 不行？</summary><div class="answer"><p>因为 decoder-only 的训练目标本来就是逐 token 自回归生成，推理形态与训练一致；而 encoder-only 学到的是双向表示，不满足“当前位置不能看未来”的生成约束。</p></div></details>
+<details class="qa"><summary>问题 5：masked self-attention 和 encoder-decoder attention 的区别是什么？</summary><div class="answer"><p>masked self-attention 让解码器读取自己的历史前缀；encoder-decoder attention 则让解码器读取编码器输出的输入表示。前者用于控制生成历史，后者用于条件生成时读取源输入。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-3"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-4">
+<div class="section-head"><div class="chapter-tag">4. MoE（专家混合模型）</div><h2>4. MoE（专家混合模型）</h2><p>理解稀疏激活为什么能扩模型容量，以及 MoE 为什么既诱人又难做。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-4">概念速通</button><button class="tab-btn" data-pane="interview-4">面经速通</button></div>
+<div class="pane active" id="concept-4">
+<div class="card">
+<p>MoE 的全称是 Mixture of Experts，中文通常译为专家混合模型。它并不是把 Transformer 整个推翻重来，而是通常把每层中参数最多、计算最重的前馈网络部分替换成多个专家网络，再由一个路由器决定当前 token 应该送去哪些专家处理。它的本质不是“所有参数都参与计算”，而是“让每个 token 只激活最相关的少数参数”。</p>
+<div class="figure small"><img alt="Switch Transformer 中的稀疏路由与专家层示意图。" src="assets/switch-moe-official.png"/><div class="caption">Switch Transformer 中的稀疏路由与专家层示意图。<span class="source-note">来源：Fedus et al., Switch Transformers（JMLR 2022）</span></div></div>
+<p>如果输入表示记为 h，则路由器先给出各个专家的得分：</p>
+<div class="formula"><div class="formula-math">g(h) = softmax(W_r · h)</div></div>
+<p>若采用 top-k 路由，则先选出得分最高的 k 个专家集合 S(h)，再将这些专家的输出加权求和：</p>
+<div class="formula"><div class="formula-math">y = Σ_{e∈S(h)} ĝ_e(h) · E_e(h)</div><p>这里，E_e(h) 表示第 e 个专家网络对输入 h 的输出，ĝ_e(h) 表示在被选中的专家集合内部归一化后的路由权重。这个式子表达了 MoE 的本质：不是 dense 全激活，而是 sparse 稀疏激活。</p></div>
+<p>MoE 的直接收益，是可以在相近计算预算下显著扩大模型容量；但代价也很明确，包括专家负载不均衡、all-to-all 通信、专家容量溢出和训练稳定性问题。Switch Transformer 的典型做法是 top-1 路由，Mixtral 则常见 top-2 路由。两者都属于在 decoder-only 主体内继续放大参数容量的路线。</p>
+<h4>最小 MoE 路由示例代码</h4>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class SimpleExpert(nn.Module):
+    def __init__(self, hidden_size):
+        super().__init__()
+        self.ffn = nn.Sequential(
+            nn.Linear(hidden_size, hidden_size * 2),
+            nn.ReLU(),
+            nn.Linear(hidden_size * 2, hidden_size)
+        )
+
+    def forward(self, x):
+        return self.ffn(x)
+
+class SimpleMoE(nn.Module):
+    def __init__(self, hidden_size, num_experts):
+        super().__init__()
+        self.router = nn.Linear(hidden_size, num_experts)
+        self.experts = nn.ModuleList(
+            [SimpleExpert(hidden_size) for _ in range(num_experts)]
+        )
+
+    def forward(self, x):
+        gate_scores = torch.softmax(self.router(x), dim=-1)
+        top1_idx = torch.argmax(gate_scores, dim=-1)
+
+        outputs = torch.zeros_like(x)
+        for b in range(x.size(0)):
+            for t in range(x.size(1)):
+                expert_id = top1_idx[b, t].item()
+                outputs[b, t] = self.experts[expert_id](x[b, t])
+        return outputs, gate_scores
+
+x = torch.randn(2, 4, 8)
+moe = SimpleMoE(hidden_size=8, num_experts=4)
+y, scores = moe(x)
+print(y.shape)
+print(scores.shape)
+</code></pre></div>
+<p>这段代码为了教学刻意写得很直白：先路由，再选专家，再让对应专家处理 token。它没有覆盖真实大规模系统里的高效 dispatch 和并行通信，但足够帮助学生把“路由—专家—聚合”这条链路看懂。</p>
+</div>
+</div>
+<div class="pane" id="interview-4">
+<div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：MoE 为什么能扩大参数规模，但不让每步 FLOPs 按总参数线性爆炸？</summary><div class="answer"><p>因为它扩的是总参数，而不是每个 token 实际激活的参数。一个 token 只会被路由到少数几个专家，所以一次前向真正参与计算的是激活参数，而不是全模型总参数。</p></div></details>
+<details class="qa"><summary>问题 2：MoE 最大的难点是什么？</summary><div class="answer"><p>不是概念理解，而是工程实现。最典型的问题包括负载不均衡、all-to-all 通信开销、专家容量溢出和训练稳定性。面试里如果只会说“参数更多、效果更强”，通常不够。</p></div></details>
+<details class="qa"><summary>问题 3：Switch Transformer 和 Mixtral 在路由上有什么直观差别？</summary><div class="answer"><p>Switch Transformer 常见是 top-1 routing，每个 token 只去一个专家；Mixtral 常见是 top-2 routing，每个 token 去两个专家。后者通常表达能力更强，但系统复杂度更高。</p></div></details>
+<details class="qa"><summary>问题 4：为什么说 Mixtral 仍然属于 decoder-only 路线？</summary><div class="answer"><p>因为它的主干训练范式和推理方式仍然是自回归 decoder-only。它变化的是层内 FFN 的实现，从 dense FFN 变成 sparse MoE，而不是把整条预训练路线换掉。</p></div></details>
+<details class="qa"><summary>问题 5：为什么 MoE 的瓶颈常常不在理论，而在系统层面？</summary><div class="answer"><p>因为路由以后 token 会被分发到不同专家，实际训练中会引入跨设备通信、负载不均衡和容量管理问题。这些代价往往不是数学公式里直接能看出来的，但却决定了模型是否能真正跑起来。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-4"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-5">
+<div class="section-head"><div class="chapter-tag">5. 不同大模型的预训练架构</div><h2>5. 不同大模型的预训练架构</h2><p>把 BERT、T5、GPT、Llama、BLOOM、Mixtral 放到同一坐标系里理解，而不是各自孤立地背模型名。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-5">概念速通</button><button class="tab-btn" data-pane="interview-5">面经速通</button></div>
+<div class="pane active" id="concept-5">
+<div class="card">
+<p>这一节最适合用对比方式来讲，因为真正的面试重点不是“你记住了多少模型名字”，而是“你能不能把不同架构放到同一个判断框架里理解”。对于预训练架构来说，这个判断框架通常包括四个维度：主体结构、训练目标、信息流方向和能力侧重。</p>
+<table class="compare">
+<thead><tr><th>模型</th><th>主体架构</th><th>预训练目标</th><th>信息流方向</th><th>主要能力侧重</th></tr></thead>
+<tbody>
+<tr><td>BERT</td><td>Encoder-only</td><td>MLM</td><td>双向</td><td>理解、分类、检索、抽取</td></tr>
+<tr><td>T5</td><td>Encoder-Decoder</td><td>Text-to-Text 去噪</td><td>编码器双向，解码器单向</td><td>翻译、摘要、问答、统一任务建模</td></tr>
+<tr><td>GPT-3</td><td>Decoder-only</td><td>Causal LM</td><td>单向自回归</td><td>通用生成、few-shot、in-context learning</td></tr>
+<tr><td>Llama 2</td><td>Decoder-only</td><td>Causal LM</td><td>单向自回归</td><td>开放权重基础模型</td></tr>
+<tr><td>BLOOM</td><td>Decoder-only</td><td>Causal LM</td><td>单向自回归</td><td>多语言开放模型</td></tr>
+<tr><td>Mixtral</td><td>Decoder-only + MoE</td><td>Causal LM</td><td>单向自回归 + 稀疏专家</td><td>更大容量与更优计算利用</td></tr>
+</tbody>
+</table>
+<p>这张表的重点不是背模型名，而是建立判断框架。BERT 的双向信息流决定了它更擅长理解；T5 的 encoder-decoder 结构决定了它天然适合 text-to-text 条件生成；GPT-3、Llama 2、BLOOM 之所以成为通用生成底座，是因为 decoder-only 与开放式生成高度一致；Mixtral 则说明 decoder-only 路线还可以继续通过稀疏专家结构向上扩展。</p>
+<p>如果把这几条路线压缩成一句最适合面试的话，那就是：<strong>预训练架构没有绝对先进落后，只有与目标任务、训练预算和推理形态是否匹配。</strong> 这句话如果能展开讲，通常说明候选人真的理解了“为什么模型会这样设计”。</p>
+</div><div class="figure"><img alt="经典预训练模型路线都可视作从编码器、解码器或编码器-解码器三种骨架分化而来。" src="assets/transformer-overview-official.png"/><div class="caption">经典预训练模型路线都可视作从编码器、解码器或编码器-解码器三种骨架分化而来。<span class="source-note">来源：Vaswani et al., Attention Is All You Need（NeurIPS 2017）</span></div></div>
+<div class="callout"><h4>面试里比较不同预训练路线时，建议这样答</h4><ul><li>先说信息流方向：能否看双向上下文，是否天然支持生成。</li><li>再说训练目标：MLM 更适合理解，CLM 更适合生成，seq2seq 兼顾条件生成。</li><li>最后说工程取舍：训练效率、推理成本、应用场景和后续对齐方式。</li></ul></div></div>
+<div class="pane" id="interview-5">
+<div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：BERT、T5、GPT 的本质区别是什么？</summary><div class="answer"><p>BERT 是 encoder-only，做双向表示学习；T5 是 encoder-decoder，把任务统一成 text-to-text；GPT 是 decoder-only，只看历史前缀做自回归生成。它们的差别来自信息流方向和训练目标。</p></div></details>
+<details class="qa"><summary>问题 2：如果你要做企业内部通用大模型底座，会优先考虑哪条路线？</summary><div class="answer"><p>如果目标是通用问答、写作、代码和 Agent 基座，我会优先考虑 decoder-only；如果任务以语义匹配、检索、分类为主，encoder-only 更高效；如果任务天然是翻译、摘要、改写这种条件生成，encoder-decoder 也很合理。关键是看任务形态，而不是跟风。</p></div></details>
+<details class="qa"><summary>问题 3：为什么现在很多人一说大模型就默认是 decoder-only？</summary><div class="answer"><p>因为最常见的使用场景是开放式生成，而 decoder-only 在训练目标和推理形态上最匹配这个场景。但这不意味着 encoder-only 和 encoder-decoder 失去价值，它们只是服务于不同问题。</p></div></details>
+<details class="qa"><summary>问题 4：BLOOM 和 Llama 2 虽然都属于 decoder-only，它们的区别重点一般怎么答？</summary><div class="answer"><p>主干预训练范式相同，都是 causal language modeling；区别更多体现在数据构成、训练细节、开放性、多语言能力和工程路线。面试里不要把“同属 decoder-only”误讲成“几乎一样”。</p></div></details>
+<details class="qa"><summary>问题 5：为什么 Mixtral 能同时被归类到 decoder-only 和 MoE？</summary><div class="answer"><p>因为这两个标签描述的是不同层面的事情。decoder-only 描述的是整个模型的训练与生成范式；MoE 描述的是层内参数组织和激活方式。Mixtral 在训练范式上仍然是 decoder-only，在结构细节上则采用了 MoE。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-5"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-6">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 1. 全参数微调（Full Fine-tuning）</h2><p>先建立基线：Full FT 到底在优化什么，为什么大模型时代会逼出 PEFT 路线。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-6">概念速通</button><button class="tab-btn" data-pane="interview-6">面经速通</button></div>
+<div class="pane active" id="concept-6"><div class="card">
+<p>全参数微调是最直接的 fine-tuning 方式：给定一个预训练模型，把模型中几乎所有参数都设为可训练，然后在下游任务数据上继续优化。它的优点是自由度最高，模型可以在整个权重空间里适配任务；缺点也非常直接：显存占用高、优化器状态重、每个任务都要保存一整套模型副本。对于 7B、13B、70B 级别的大模型来说，这种方式在单任务高资源设置里仍然可行，但在多任务、多客户或资源受限场景里通常代价过大。</p>
+<div class="formula"><div class="formula-math">L(θ) = - Σ_i=1..N log Pθ(y_i | x_i)</div><p>这里的关键不是损失函数形式，而是：训练过程中，参数 θ 的大部分甚至全部分量都会被更新。后面各种 PEFT 方法，往往仍然优化类似的监督目标，但会显著改变“哪些参数允许更新”这一点。</p></div>
+<p>从面试角度，Full FT 这一节真正要讲清楚的是：为什么它在小模型时代很自然，在大模型时代却不再总是默认选项。原因不是“它不好”，而是显存、存储、部署、版本管理和多任务服务的综合成本都被模型规模放大了。</p>
+</div><div class="figure"><img alt="全参数微调与轻量提示调优的对比示意。" src="assets/prompt-tuning-hf.png"/><div class="caption">全参数微调与轻量提示调优的对比示意。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div></div>
+<div class="pane" id="interview-6"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：全参数微调和 PEFT 的根本差别是什么？</summary><div class="answer"><p>根本差别不是损失函数，而是可训练参数范围。全参数微调让绝大多数权重都参与更新；PEFT 只训练一小部分附加参数或受限形式的更新，因此更省显存、更省存储，也更适合多任务部署。</p></div></details>
+<details class="qa"><summary>问题 2：为什么大模型时代不总是优先用全参数微调？</summary><div class="answer"><p>因为模型越大，显存、优化器状态和参数副本成本越高，而且每个任务都存一整套权重会让部署和版本管理变得很重。PEFT 正是为了解决这个问题。</p></div></details>
+<details class="qa"><summary>问题 3：全参数微调有没有不可替代的场景？</summary><div class="answer"><p>有。在高资源单任务、追求极致上限、模型规模可控、或者必须大幅改写模型行为时，全参数微调仍然有价值。PEFT 更像是高性价比方案，而不是对 Full FT 的彻底淘汰。</p></div></details>
+<details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-6"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-7">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 2. LoRA</h2><p>最主流的 PEFT 路线：冻结基座权重，只学习低秩更新项。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-7">概念速通</button><button class="tab-btn" data-pane="interview-7">面经速通</button></div>
+<div class="pane active" id="concept-7"><div class="card">
+<p>LoRA 的核心思想是：不直接更新原始大矩阵，而是假设下游任务所需的权重更新具有低秩结构。于是，与其训练完整的 W，不如冻结原始权重，只学习一个低秩更新项 ΔW。这使得可训练参数量、优化器状态和显存开销都显著下降，同时效果往往仍接近全参数微调。</p>
+<div class="formula"><div class="formula-math">W′ = W + ΔW = W + BA</div></div>
+<div class="formula"><div class="formula-math">A ∈ R^(r×k),  B ∈ R^(d×r),  W ∈ R^(d×k),  r ≪ min(d, k)</div></div>
+<div class="formula"><div class="formula-math">W′ = W + (α/r) · BA</div><p>这里，W 是冻结的原始权重，A 和 B 是唯一需要训练的低秩矩阵，r 是 rank，alpha 是缩放系数。LoRA 的本质不是“插一个新模块”，而是把权重更新限制在低秩子空间中。</p></div>
+<p>LoRA 最常见的注入位置是注意力中的 W_q 和 W_v，有时也会扩展到 W_k、W_o 或 FFN 层。它很受欢迎的一个原因是：训练完成后，低秩更新项可以与原权重合并，因此推理路径通常不会像 Adapter 那样天然增加额外分支。</p>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class LoRALinear(nn.Module):
+    def __init__(self, in_features, out_features, rank=8, alpha=16):
+        super().__init__()
+        self.weight = nn.Parameter(
+            torch.randn(out_features, in_features),
+            requires_grad=False
+        )
+
+        self.A = nn.Parameter(torch.randn(rank, in_features) * 0.01)
+        self.B = nn.Parameter(torch.randn(out_features, rank) * 0.01)
+
+        self.rank = rank
+        self.alpha = alpha
+
+    def forward(self, x):
+        base = x @ self.weight.t()
+        lora_update = x @ self.A.t()
+        lora_update = lora_update @ self.B.t()
+        lora_update = (self.alpha / self.rank) * lora_update
+        return base + lora_update
+</code></pre></div>
+<p>这段代码对应的正是公式里的 W + α/rBA：`weight` 冻结不动，`A` 和 `B` 是唯一训练的参数。它最适合教学用途，用来把数学式子和代码实现对齐。</p>
+</div><div class="figure"><img alt="LoRA 将权重更新表示为低秩更新并可在训练后与基座权重合并。" src="assets/lora-diagram-hf.png"/><div class="caption">LoRA 将权重更新表示为低秩更新并可在训练后与基座权重合并。<span class="source-note">来源：Hugging Face PEFT 文档《LoRA》</span></div></div></div>
+<div class="pane" id="interview-7"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：LoRA 为什么叫 low-rank adaptation？</summary><div class="answer"><p>因为它假设下游任务所需的权重更新 ΔW 可以被压缩到低秩子空间中，用两个小矩阵 B 和 A 的乘积表示，从而显著减少可训练参数。</p></div></details>
+<details class="qa"><summary>问题 2：LoRA 和 Adapter 的本质区别是什么？</summary><div class="answer"><p>Adapter 是往网络里插入新的小模块；LoRA 是对原权重更新做低秩参数化。前者更像结构扩展，后者更像受限权重更新。</p></div></details>
+<details class="qa"><summary>问题 3：为什么 LoRA 推理通常不会明显增加延迟？</summary><div class="answer"><p>因为训练完成后，低秩更新项可以和原始权重合并，推理图仍然表现为一次普通线性变换。</p></div></details>
+<details class="qa"><summary>问题 4：LoRA 的 rank 太小或太大分别会怎样？</summary><div class="answer"><p>rank 太小可能表达能力不够，适配受限；rank 太大则会增加参数和显存开销，逐渐失去 PEFT 的效率优势。它本质上是效果和成本之间的折中超参数。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-7"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-8">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 3. QLoRA</h2><p>把 4-bit 量化基座与 LoRA 结合起来，在更小显存上微调更大模型。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-8">概念速通</button><button class="tab-btn" data-pane="interview-8">面经速通</button></div>
+<div class="pane active" id="concept-8"><div class="card">
+<p>QLoRA 不是一句简单的“量化版 LoRA”。它真正做的是：把预训练基础模型以 4-bit 量化形式冻结存储，再在其上训练 LoRA 参数。这样，基座模型的显存开销会显著下降，而任务适配能力仍由 LoRA 提供。QLoRA 之所以成为大模型低显存微调的重要方案，是因为它把量化和 PEFT 真正组合成了一条可落地的工程路径。</p>
+<div class="formula"><div class="formula-math">W′ = W_quantized + (α/r) · BA</div><p>这里，W_quantized 表示被冻结的量化基座权重，A 和 B 仍然是可训练的低秩矩阵。它说明 QLoRA 的核心不是“训练量化权重”，而是在量化基座上训练 LoRA 适配器。</p></div>
+<p>QLoRA 真正的工程关键通常会被问到三点：NF4、Double Quantization、Paged Optimizers。NF4 解决“怎样更合适地用 4-bit 表示通常分布的权重”；Double Quantization 用更低成本存储量化常数；Paged Optimizers 用来缓解训练时的峰值显存问题。离开这三点，只说“QLoRA = 量化 + LoRA”通常是不够深入的。</p>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model
+import torch
+
+quant_config = BitsAndBytesConfig(
+    load_in_4bit=True,
+    bnb_4bit_quant_type='nf4',
+    bnb_4bit_compute_dtype=torch.bfloat16,
+    bnb_4bit_use_double_quant=True
+)
+
+base_model = AutoModelForCausalLM.from_pretrained(
+    'your-base-model',
+    quantization_config=quant_config,
+    device_map='auto'
+)
+
+lora_config = LoraConfig(
+    r=8,
+    lora_alpha=16,
+    target_modules=['q_proj', 'v_proj'],
+    lora_dropout=0.05,
+    bias='none',
+    task_type='CAUSAL_LM'
+)
+
+model = get_peft_model(base_model, lora_config)
+model.print_trainable_parameters()
+</code></pre></div>
+<p>这段代码把 QLoRA 的三层结构清楚串起来：先用 4-bit 量化配置加载冻结基座，再定义 LoRA 配置，再把 LoRA 适配器挂到量化模型上。这样学生才会真正理解 QLoRA 的工程逻辑。</p>
+</div><div class="figure"><img alt="QLoRA 在冻结量化基座上叠加 LoRA 更新；这一张图可帮助理解“只训练适配器、不动主干”的核心思想。" src="assets/lora-diagram-hf.png"/><div class="caption">QLoRA 在冻结量化基座上叠加 LoRA 更新；这一张图可帮助理解“只训练适配器、不动主干”的核心思想。<span class="source-note">来源：Hugging Face PEFT 文档《LoRA》</span></div></div></div>
+<div class="pane" id="interview-8"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：QLoRA 和普通 LoRA 的核心区别是什么？</summary><div class="answer"><p>LoRA 冻结的是全精度基座模型，只训练低秩更新；QLoRA 则把基座模型先量化成 4-bit 冻结存储，再在其上训练 LoRA 参数，从而进一步降低显存占用。</p></div></details>
+<details class="qa"><summary>问题 2：QLoRA 为什么能在更小显存上微调更大模型？</summary><div class="answer"><p>因为它省显存的关键不只是 LoRA，而是 4-bit NF4 量化、double quantization 和 paged optimizers 一起作用，把基座模型和训练过程中的显存开销都压下来了。</p></div></details>
+<details class="qa"><summary>问题 3：QLoRA 会不会明显掉精度？</summary><div class="answer"><p>QLoRA 的核心结论之一就是：在很多任务上，它能保持接近全精度微调的效果，因此不是简单的“省显存但大量掉点”。</p></div></details>
+<details class="qa"><summary>问题 4：为什么 QLoRA 里经常强调 NF4？</summary><div class="answer"><p>因为论文专门提出 NF4 更适合通常分布的权重，不是随便一种 4-bit 量化都能达到相同效果。面试里如果能把这一点说出来，会显得你不是只记了一个名字。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-8"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-9">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 4. Adapter Tuning</h2><p>通过插入瓶颈模块完成任务适配，是最经典的早期 PEFT 路线之一。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-9">概念速通</button><button class="tab-btn" data-pane="interview-9">面经速通</button></div>
+<div class="pane active" id="concept-9"><div class="card">
+<p>Adapter 的核心思想是：不直接改动原始大权重，而是在 Transformer 层中插入很小的可训练瓶颈模块。一个典型 Adapter 先把隐藏状态降维，再经过非线性激活，再映射回原维度，最后用残差连接加回去。这样，主模型可以冻结，而每个任务只需训练和保存自己的 Adapter 权重。</p>
+<div class="formula"><div class="formula-math">Adapter(h) = W_up · σ(W_down · h)</div></div>
+<div class="formula"><div class="formula-math">h′ = h + Adapter(h)</div><p>这里，W_down 把高维隐藏状态压到更小的瓶颈维度，W_up 再映射回原维度。参数量之所以少，关键就在这个瓶颈维度远小于原始隐藏维度。</p></div>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class Adapter(nn.Module):
+    def __init__(self, hidden_size, bottleneck_size):
+        super().__init__()
+        self.down = nn.Linear(hidden_size, bottleneck_size)
+        self.act = nn.ReLU()
+        self.up = nn.Linear(bottleneck_size, hidden_size)
+
+    def forward(self, h):
+        return h + self.up(self.act(self.down(h)))
+</code></pre></div>
+<p>这段代码非常适合作为 Adapter 的教学最小实现：它把“瓶颈结构 + 残差加回”这两个核心动作完整保留下来了。</p>
+</div><div class="figure"><img alt="参数高效微调的一般思路：冻结大模型，只添加少量可训练模块。" src="assets/prompt-tuning-hf.png"/><div class="caption">参数高效微调的一般思路：冻结大模型，只添加少量可训练模块。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div></div>
+<div class="pane" id="interview-9"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：Adapter 为什么叫瓶颈结构？</summary><div class="answer"><p>因为它先把高维隐藏状态降到更小维度，再升回原维度，中间这个低维空间就是瓶颈。参数量之所以少，本质上也来自这个瓶颈设计。</p></div></details>
+<details class="qa"><summary>问题 2：Adapter 和 LoRA 的最大区别是什么？</summary><div class="answer"><p>Adapter 是插入新模块；LoRA 是对原权重更新做低秩参数化。一个偏结构扩展，一个偏权重受限更新。</p></div></details>
+<details class="qa"><summary>问题 3：Adapter 为什么在多任务场景里很有吸引力？</summary><div class="answer"><p>因为一个基础模型可以挂多个任务专属 Adapter，不必为每个任务保存一整套大模型权重。这让多任务管理和版本切换更方便。</p></div></details>
+<details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-9"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-10">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 5. Prefix-Tuning</h2><p>不是只在输入前拼提示，而是把前缀直接注入到每层注意力的 Key / Value 中。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-10">概念速通</button><button class="tab-btn" data-pane="interview-10">面经速通</button></div>
+<div class="pane active" id="concept-10"><div class="card">
+<p>Prefix-Tuning 可以看作 Prompt Tuning 的进一步发展。它不是只在输入嵌入前面拼一小段软提示，而是把可训练前缀作为“虚拟 token”，注入到每层注意力的 Key 和 Value 中。这样，模型在所有层计算注意力时都会“看到”这段前缀，因此控制力通常比只在输入层加软提示更强。</p>
+<div class="formula"><div class="formula-math">K′ = [K_prefix ; K],    V′ = [V_prefix ; V]</div></div>
+<div class="formula"><div class="formula-math">Attention(Q, K′, V′) = softmax((QK′ᵀ)/√d_k) · V′</div></div>
+</div><div class="figure"><img alt="Prefix Tuning 在各层注入可学习前缀向量。" src="assets/prefix-tuning-hf.png"/><div class="caption">Prefix Tuning 在各层注入可学习前缀向量。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div></div>
+<div class="pane" id="interview-10"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：Prefix-Tuning 和 Prompt Tuning 的区别是什么？</summary><div class="answer"><p>Prompt Tuning 更多是在输入端学习软提示；Prefix-Tuning 则把前缀注入到每层注意力的 Key/Value 中，因此控制更深入，通常对生成任务更有效。</p></div></details>
+<details class="qa"><summary>问题 2：为什么 Prefix-Tuning 常被称作 virtual tokens？</summary><div class="answer"><p>因为这些前缀不是实际文本 token，而是可训练的连续向量，但在注意力计算里，它们像额外 token 一样被模型关注。</p></div></details>
+<details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-10"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-11">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 6. Prompt Tuning</h2><p>通过学习输入前方的连续软提示来适配任务，而不是修改模型主体。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-11">概念速通</button><button class="tab-btn" data-pane="interview-11">面经速通</button></div>
+<div class="pane active" id="concept-11"><div class="card">
+<p>Prompt Tuning 学习的是连续软提示向量，而不是离散自然语言 prompt。它会在输入嵌入序列前面加上一小段可训练的向量，让冻结的大模型在这些软提示条件下适配新任务。模型主体不更新，更新的只是这组提示向量。</p>
+<div class="formula"><div class="formula-math">原始输入嵌入：E(x1), E(x2), …, E(xT)</div></div>
+<div class="formula"><div class="formula-math">原始输入嵌入：E(x1), E(x2), …, E(xT)</div><p>第一行表示原始输入嵌入序列，第二行表示加入软提示后的输入。Prompt Tuning 的本质，就是只训练 p1, p2, …, pm 这组软提示向量。</p></div>
+<p>它的优点是参数极少，实现简单；缺点是控制能力有限，尤其在中小模型或复杂任务上，单纯输入侧软提示未必足够强。</p>
+</div><div class="figure"><img alt="Prompt Tuning 只训练软提示向量，而不更新全部模型参数。" src="assets/prompt-tuning-hf.png"/><div class="caption">Prompt Tuning 只训练软提示向量，而不更新全部模型参数。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div></div>
+<div class="pane" id="interview-11"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：Prompt Tuning 和人工写 prompt 的本质区别是什么？</summary><div class="answer"><p>人工 prompt 是离散文本模板，由人手工设计；Prompt Tuning 学的是连续可训练向量，是一种参数学习方法，不是简单的提示工程。</p></div></details>
+<details class="qa"><summary>问题 2：为什么 Prompt Tuning 经常和“大模型规模”一起讨论？</summary><div class="answer"><p>因为相关研究发现，随着模型规模变大，仅通过学习少量软提示也能越来越接近全参数微调，这说明大模型本身的通用能力越强，输入侧的小规模适配越有可能奏效。</p></div></details>
+<details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-11"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-12">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 7. P-Tuning v2</h2><p>把连续提示从“浅提示”推进到“深提示”，提升 prompt 路线的普适性。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-12">概念速通</button><button class="tab-btn" data-pane="interview-12">面经速通</button></div>
+<div class="pane active" id="concept-12"><div class="card">
+<p>P-Tuning v2 的核心结论非常重要：经过合适优化的 deep prompt tuning，可以在多种规模和任务上接近全参数微调。它不是简单重复 Prompt Tuning，而是把提示信号扩展到更深层、更普适的设置中，从而提升优化稳定性和任务覆盖范围。</p>
+<p>如果做一个直观比喻，普通 Prompt Tuning 更像是在模型入口处贴上几块任务提示牌；而 P-Tuning v2 更像是在多层内部都加入连续任务提示，让任务条件更深地影响表示流动。它的价值主要在于证明：prompt 路线并不是注定弱，而是原始形式过浅。</p>
+</div><div class="formula"><div class="formula-math">h_l′ = [P_l ; h_l]</div><p>P-Tuning v2 不只在输入层加软提示，而是把可训练 prompt 注入到多层表示里，因此常被称为 deep prompt tuning。</p></div><div class="figure"><img alt="P-Tuning 通过 prompt encoder 学习可插入输入序列的连续提示。" src="assets/p-tuning-hf.png"/><div class="caption">P-Tuning 通过 prompt encoder 学习可插入输入序列的连续提示。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div><div class="callout"><h4>P-Tuning v2 的答题抓手</h4><ul><li>它比 Prompt Tuning 更深，因为 prompt 不只存在于输入层。</li><li>它比 LoRA 更像“表示侧适配”，不是显式改权重矩阵。</li><li>它适合想维持低参数更新、又希望适配能力强于浅层 soft prompt 的场景。</li></ul></div></div>
+<div class="pane" id="interview-12"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：P-Tuning v2 和普通 Prompt Tuning 的最大区别是什么？</summary><div class="answer"><p>最大的区别是 P-Tuning v2 更强调 deep prompt tuning，不只是输入层前面的那几段软提示，而是把提示信号更深地注入模型内部，因此优化稳定性和普适性更强。</p></div></details>
+<details class="qa"><summary>问题 2：P-Tuning v2 想解决什么问题？</summary><div class="answer"><p>它主要想解决早期 prompt tuning 在中小模型、理解任务和部分数据设置下效果不稳定的问题，证明经过更合理的设计和优化，prompt 类 PEFT 也可以很强。</p></div></details>
+<details class="qa"><summary>P-Tuning v2 和 Prompt Tuning 的核心区别是什么？</summary><div class="answer"><p>Prompt Tuning 主要在输入层学习 soft prompt；P-Tuning v2 把 prompt 深入到多层表示里，因此通常适配能力更强。</p></div></details><details class="qa"><summary>P-Tuning v2 和 LoRA 怎么选？</summary><div class="answer"><p>LoRA 更像权重侧低秩更新，生态成熟、工程上手快；P-Tuning v2 更像表示侧深层 prompt 适配，适合想保持极低更新参数量的场景。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-12"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-13">
+<div class="section-head"><div class="chapter-tag">第二章 </div><h2>第二章 · 8. IA³</h2><p>不是插模块，也不是低秩增量，而是通过学习少量缩放向量调节激活。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-13">概念速通</button><button class="tab-btn" data-pane="interview-13">面经速通</button></div>
+<div class="pane active" id="concept-13"><div class="card">
+<p>IA³ 的思路非常轻量。它不是像 Adapter 那样插新模块，也不是像 LoRA 那样对权重做低秩更新，而是学习少量向量，对模型内部激活进行逐元素缩放，从而调节不同通道的重要性。它的优点是参数极少；面试里真正关键的是能把它和 LoRA、Adapter 区分开来。</p>
+<div class="formula"><div class="formula-math">h′ = λ ⊙ h</div><p>这里，h 表示某层中间激活，λ 表示可训练缩放向量，⊙ 表示逐元素乘法。它表达的不是权重更新，而是“哪些通道该放大，哪些通道该抑制”。</p></div>
+<p>从表达能力看，IA³ 由于形式更轻，因此它的能力上限和适用稳定性通常更依赖任务设置；但从参数效率角度，它是一条非常极致的 PEFT 路线。</p>
+</div><div class="figure"><img alt="IA³ 与 P-Tuning 都属于轻量适配路线：前者缩放激活，后者学习连续提示。" src="assets/p-tuning-hf.png"/><div class="caption">IA³ 与 P-Tuning 都属于轻量适配路线：前者缩放激活，后者学习连续提示。<span class="source-note">来源：Hugging Face PEFT 文档《Soft prompts》</span></div></div></div>
+<div class="pane" id="interview-13"><div class="qa-toolbar"><p>默认支持折叠阅读；也可以一键切换为全览模式。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>问题 1：IA³ 和 LoRA 的本质区别是什么？</summary><div class="answer"><p>LoRA 学的是低秩权重更新；IA³ 学的是激活缩放向量。一个作用在权重空间，一个作用在激活空间。</p></div></details>
+<details class="qa"><summary>问题 2：IA³ 为什么训练参数会更少？</summary><div class="answer"><p>因为它不学习矩阵，只学习少量向量去缩放中间激活，所以参数量可以非常低。</p></div></details>
+<details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div>
+<div class="memo-card" data-memo-section="sec-13"><h3>备忘录</h3><p>把你对这一节想额外记录的任何内容写在这里，例如容易忘的点、自己的理解、面试时想怎么答、还没弄懂的问题。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-15"><div class="section-head"><div class="chapter-tag">第三章导言</div><h2>第三章导言 · 为什么 RAG 成为事实增强与企业知识问答的核心路线</h2><p>这一章先从普通 RAG 的基础流程与数学形式讲起，再进入预处理、Embedding、索引、检索、生成与评估，最后补充 Graph RAG、Agentic RAG、Query Rewrite、HyDE、RAG-Fusion 与企业级工程优化。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-15">概念速通</button><button class="tab-btn" data-pane="interview-15">面经速通</button></div><div class="pane active" id="concept-15"><div class="card"><p>RAG 的目标不是把大模型变得“更会编”，而是让模型在回答前真正访问外部知识。纯参数化大模型有三个常见问题：知识会过时、事实性不稳定、答案难以给出可追溯证据。RAG 通过把检索系统接入生成链路，把参数化记忆和非参数化知识库结合起来，于是知识更新不必总靠重新训练，答案也更容易附带来源。</p><p>这一章的主线一定要按系统方式来理解：<strong>数据源 → 文档解析 → 切分 → 向量化 → 索引 → 检索 → 重排 → Prompt 组装 → 生成 → 评估</strong>。如果只记住“RAG = 检索 + 生成”，却看不见每一层的故障模式，那么一到项目里就会发现回答差、检索飘、成本高、时延大，却不知道问题出在哪一层。</p><p>后半段的 Graph RAG、Agentic RAG、Query Rewrite、HyDE、RAG-Fusion 和企业级优化，不是孤立名词，而是在解决同一个问题：普通 RAG 虽然能工作，但面对跨文档综合、复杂问题、多跳查询、长知识库和生产级上线要求时，它还不够强，所以才需要这些增强路线。</p></div><div class="figure"><img alt="RAG 工作流总览图：从文档切分、向量化，到检索、上下文拼接与答案生成。" src="assets/rag-workflow-hf.png"/><div class="caption">RAG 工作流总览图：从文档切分、向量化，到检索、上下文拼接与答案生成。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div><div class="callout"><h4>RAG 导言的三条主线</h4><ul><li>为什么需要外部知识：参数知识过时、不可控、难更新。</li><li>为什么不是长上下文就够：知识库大、更新频繁、成本敏感时仍然需要检索。</li><li>为什么工程评估很重要：RAG 的错误可能出在检索、重排、提示组装或生成任意一层。</li></ul></div></div><div class="pane" id="interview-15"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么企业知识问答场景里 RAG 这么重要？</summary><div class="answer"><p>因为企业问答最需要的是知识更新、来源可追溯和权限可控，而不是把全部知识硬塞进模型参数里。RAG 允许你更新外部知识库而不重训模型，也更容易把证据链展示给用户。</p></div></details><details class="qa"><summary>问题 2：这一章最核心的学习方法是什么？</summary><div class="answer"><p>不要把 RAG 当成单一技巧，而要把它拆成多阶段系统来理解。数据、切分、检索、重排、生成、评估每一层都可能成为瓶颈。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-15"><h3>备忘录</h3><p>记录你对第三章整体主线的理解，例如“普通 RAG 和高级 RAG 的关系是什么”“项目里最容易在哪一层出问题”。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-16"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 1. RAG 概述与数学形式</h2><p>RAG 到底解决什么问题，以及为什么它本质上是“检索概率 × 生成概率”的两阶段系统。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-16">概念速通</button><button class="tab-btn" data-pane="interview-16">面经速通</button></div><div class="pane active" id="concept-16"><div class="card"><p>RAG 的本质不是“多查了一下资料”，而是把回答过程拆成两步：先找证据，再根据证据生成答案。这样一来，答案质量会同时受检索质量和生成质量影响。检索没命中正确知识，生成器通常也救不回来；检索命中了但上下文拼装差、提示词约束弱，模型仍然可能幻觉。</p><p>原始 RAG 论文把检索到的文档看作一个隐变量。设输入问题为 x，输出答案为 y，被检索到的文档为 z，则核心形式是：</p><div class="formula"><div class="formula-math">P(y | x) = Σ_{z∈Top-K(x)} Pη(z | x) · Pθ(y | x, z)</div></div><p>这里 Pη(z|x) 是检索器对文档相关性的概率分布，P_{	heta}(y\mid x,z) 是生成器在问题和证据条件下生成答案的概率。工程系统里你未必显式对所有文档概率求和，但这个公式告诉你：<strong>RAG 从来不是单阶段系统，而是检索器和生成器的联合系统</strong>。</p><p>还有一个常见误区是把 RAG 理解成“把几段文本粘给模型”。真正的 RAG 不是随便拼上下文，而是围绕知识库构建一个可更新、可检索、可评估的证据供应系统。它和单纯长上下文喂文档的差别在于：长上下文是在已有材料中做条件生成，RAG 是在大型知识库中先做候选筛选，再把最相关证据送进生成阶段。</p></div><div class="figure"><img alt="RAG 基本流程图。" src="assets/rag-workflow-hf.png"/><div class="caption">RAG 基本流程图。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div></div><div class="pane" id="interview-16"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么说 RAG 是两阶段系统？</summary><div class="answer"><p>因为最终答案同时依赖检索器和生成器。检索决定证据是否被找回来，生成器决定证据是否被正确使用。两者都要单独评估。</p></div></details><details class="qa"><summary>问题 2：RAG 和直接把大文档塞进长上下文有什么差别？</summary><div class="answer"><p>长上下文是直接喂固定材料，RAG 是先从大规模知识库中筛出相关证据再生成。RAG 更适合大知识库和频繁更新场景。</p></div></details><details class="qa"><summary>问题 3：RAG 为什么通常能降低幻觉？</summary><div class="answer"><p>因为它让模型先接触外部证据，再依据证据回答。只要检索足够准、Prompt 约束足够强，事实性通常会更好。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-16"><h3>备忘录</h3><p>记录你对 RAG 两阶段系统观的理解，尤其是“检索错了为什么生成也会跟着错”。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-17"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 2. RAG 系统组成与文档预处理</h2><p>一个完整 RAG 系统有哪些模块，以及为什么文档解析、清洗和 Chunking 往往比换更大的模型更重要。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-17">概念速通</button><button class="tab-btn" data-pane="interview-17">面经速通</button></div><div class="pane active" id="concept-17"><div class="card"><p>完整的 RAG 系统一般包含：数据源、文档解析与清洗、文本切分、Embedding、向量索引、检索器、重排序器、Prompt 组装、生成器与后处理。很多人在项目里最先遇到的并不是“模型太弱”，而是 PDF 抽错、表格丢了、标题层级乱了、切分把关键信息切断了。也就是说，RAG 的下限往往是由预处理层决定的。</p><p>Chunking 的本质不是“切多少字”，而是让一个 chunk 尽量承载一个相对完整、又足够可检索的知识单元。固定长度切分最简单，滑动窗口能减少边界截断，按标题或段落切分更符合技术文档结构，语义切分则更高级但代价更高。工业实践里最常见的优化不是疯狂换模型，而是调 chunk 大小、overlap 和结构化切分规则。</p><h4>最小滑动窗口切分代码</h4><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">def chunk_text(text: str, chunk_size: int = 400, overlap: int = 80):
+    chunks = []
+    start = 0
+    n = len(text)
+    while start &lt; n:
+        end = min(start + chunk_size, n)
+        chunks.append(text[start:end])
+        if end == n:
+            break
+        start = end - overlap
+    return chunks</code></pre></div><p>这段代码虽然简单，但足够说明 overlap 的作用：后一段会和前一段保留一部分重叠，从而减少关键信息刚好被切断的风险。真正做项目时，你还要进一步考虑标题、表格、代码块、列表和元数据如何保留。</p></div><div class="formula"><div class="formula-math">n_chunks ≈ ceil((L - chunk_size) / stride) + 1</div><p>切块数量由文档长度、chunk 大小和滑窗步长共同决定；切块过大损失召回，切块过小又会破坏语义完整性。</p></div><div class="figure"><img alt="RAG 预处理阶段示意：知识库、chunking、embedding 与向量库构建。" src="assets/rag-workflow-hf.png"/><div class="caption">RAG 预处理阶段示意：知识库、chunking、embedding 与向量库构建。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div><div class="callout"><h4>文档预处理最容易踩坑的地方</h4><ul><li>切块只看固定长度，不看语义边界，会严重伤害召回。</li><li>文档清洗只保留正文、不保留标题和层级，会让 chunk 失去定位信息。</li><li>多格式文档若不做统一规范化，后续 embedding 与引用都会变脏。</li></ul></div></div><div class="pane" id="interview-17"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么说文档预处理决定 RAG 下限？</summary><div class="answer"><p>因为如果原始文档解析就错了，后面的 embedding、检索、rerank 都在垃圾输入上工作。标题错乱、表格丢失、OCR 断裂都会直接污染知识单元。</p></div></details><details class="qa"><summary>问题 2：Chunk 太大和太小分别会怎样？</summary><div class="answer"><p>太小会让知识单元上下文不完整，太大则会带来噪声并浪费上下文窗口。本质上是完整性与纯度的权衡。</p></div></details><details class="qa"><summary>问题 3：为什么技术文档常按标题切分？</summary><div class="answer"><p>因为标题天然反映知识边界，按标题切分通常比纯长度切分更符合文档结构，也更便于保留语义层次。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-17"><h3>备忘录</h3><p>记录你对文档预处理、OCR、表格抽取和 chunking 策略的理解，以及你认为最容易踩坑的地方。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-18"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 3. Embedding、向量库与检索排序</h2><p>为什么文本能变成可检索的向量，Faiss 在 RAG 里做什么，以及 BM25、Dense Retrieval、Hybrid Search 与 Reranking 的关系。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-18">概念速通</button><button class="tab-btn" data-pane="interview-18">面经速通</button></div><div class="pane active" id="concept-18"><div class="card"><p>Embedding 的作用，是把问题和文档映射到同一个向量空间里，让语义相近的文本在空间中距离更近。设 query 向量为 q，文档向量为 d，最常见的相似度之一是余弦相似度：</p><div class="formula"><div class="formula-math">cosine(q, d) = (qᵀd) / (||q|| · ||d||)</div></div><p>如果先做向量归一化，那么内积检索和余弦相似度排序等价。这也是为什么很多 Faiss 原型会用 IndexFlatIP 来跑相似度搜索。</p><h4>最小 Faiss 检索原型</h4><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import numpy as np
+import faiss
+
+doc_vectors = np.array([
+    [0.1, 0.2, 0.3, 0.4],
+    [0.9, 0.1, 0.0, 0.1],
+    [0.2, 0.2, 0.2, 0.2],
+    [0.8, 0.2, 0.1, 0.0],
+    [0.0, 0.1, 0.9, 0.2],
+], dtype="float32")
+
+index = faiss.IndexFlatIP(4)
+faiss.normalize_L2(doc_vectors)
+index.add(doc_vectors)
+
+query = np.array([[0.85, 0.10, 0.05, 0.00]], dtype="float32")
+faiss.normalize_L2(query)
+
+scores, indices = index.search(query, 3)
+print(indices)
+print(scores)</code></pre></div><p>实际工程里，光有 dense retrieval 往往不够。BM25 擅长专有名词、错误码、关键词精确命中；dense retrieval 擅长语义相近但字面不一致的表达。所以很多系统会做 hybrid search，把两类信号融合。一个简化形式可以写成：</p><div class="formula"><div class="formula-math">s_hybrid = α · s_bm25 + (1 - α) · s_dense</div></div><p>而在召回之后，常常还要再做 reranking。可以把它理解成：第一阶段广撒网，第二阶段精挑细选。没有 reranker 时，生成模型经常会被前几条不够相关的证据带偏。</p></div><div class="figure"><img alt="文档块 embedding 的二维投影示意图。" src="assets/pacmap-embeddings-hf.png"/><div class="caption">文档块 embedding 的二维投影示意图。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div></div><div class="pane" id="interview-18"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么 embedding 检索能表达语义相近？</summary><div class="answer"><p>因为 embedding 模型把问题和文档编码到同一个向量空间里，使语义相近文本在几何上更接近。</p></div></details><details class="qa"><summary>问题 2：为什么 BM25 还没过时？</summary><div class="answer"><p>因为关键词检索对专有名词、代码、错误码、型号、缩写等场景很强，而 dense retrieval 未必稳定。工业系统常把两者结合。</p></div></details><details class="qa"><summary>问题 3：为什么需要 reranker？</summary><div class="answer"><p>因为初检索强调召回，前几条候选不一定最相关。reranker 的作用是从一批候选里重新排出最值得喂给生成器的少数证据。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-18"><h3>备忘录</h3><p>记录你对 embedding、Faiss、BM25、Hybrid Search 与 Reranker 的理解，以及你项目里会怎么组合这些模块。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-19"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 4. 生成阶段与评估</h2><p>检索结果如何注入 Prompt，什么时候该回答“不知道”，以及为什么评估 RAG 不能只看最终答案像不像。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-19">概念速通</button><button class="tab-btn" data-pane="interview-19">面经速通</button></div><div class="pane active" id="concept-19"><div class="card"><p>生成阶段不是简单地把文档拼到 prompt 里，而是要显式要求模型：<strong>只根据证据回答、证据不足时允许说不知道、如有冲突要指出冲突</strong>。如果 prompt 不约束证据使用，模型依然可能用自身参数记忆胡乱补全。</p><div class="codeblock"><div class="codehead"><span class="lang">text</span><button class="copy-btn">复制</button></div><pre><code>你是一名严格依据证据回答问题的助手。
+
+请只依据下面提供的检索材料回答用户问题。
+如果检索材料不足以支持结论，请明确回答“根据当前检索结果无法确定”。
+不要编造材料中不存在的事实。
+
+【用户问题】
+{question}
+
+【检索材料】
+{contexts}
+
+【回答要求】
+1. 先给结论
+2. 再给依据
+3. 如有冲突信息，指出冲突
+4. 不要使用材料外知识</code></pre></div><p>评估 RAG 时，不能只看“最终答案像不像”，而要把检索评估和生成评估拆开。Recall@K 看相关证据有没有进前 K；MRR 看第一条正确证据排得够不够靠前：</p><div class="formula"><div class="formula-math">MRR = (1/N) · Σ_i=1..N 1/rank_i</div></div><p>这里 rank_i 表示第 i 个问题中第一条正确文档出现的位置。除了这些检索指标，生成侧还要看 answer relevance、faithfulness、citation accuracy 以及模型是否真的忠于证据。</p></div><div class="figure"><img alt="检索到生成阶段的上下文组装流程图。" src="assets/rag-workflow-hf.png"/><div class="caption">检索到生成阶段的上下文组装流程图。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div></div><div class="pane" id="interview-19"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么 RAG 评估不能只看最终答案？</summary><div class="answer"><p>因为错误可能发生在检索、重排、上下文拼接或生成任意一层。只看最终答案无法定位问题出在哪一层。</p></div></details><details class="qa"><summary>问题 2：什么时候应该让 RAG 回答不知道？</summary><div class="answer"><p>当检索证据不足、互相冲突或无法支持确定结论时。好的 RAG 系统知道什么时候停止臆测。</p></div></details><details class="qa"><summary>问题 3：Recall@K 和 MRR 的区别是什么？</summary><div class="answer"><p>Recall@K 看相关文档有没有进前 K，MRR 看第一条相关文档排得有多靠前。一个更关注覆盖，一个更关注排序位置。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-19"><h3>备忘录</h3><p>记录你对 Prompt 组装、证据约束、faithfulness 和 RAG 评估的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-20"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 5. Graph RAG</h2><p>把文档中的实体、关系和社区结构显式建出来，再沿图结构做检索与汇总。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-20">概念速通</button><button class="tab-btn" data-pane="interview-20">面经速通</button></div><div class="pane active" id="concept-20"><div class="card"><p>Graph RAG 的重点不只是“换成图数据库”，而是先把文档中的实体与关系抽出来，再构建知识图、做社区检测、为社区生成摘要，最后回答时既可以定位到具体实体，也可以检索社区摘要。这样一来，系统就不只是找“哪个 chunk 像问题”，而是先把知识组织起来，再回答跨文档、全局性、抽象性问题。</p><p>如果把普通向量 RAG 理解成“在文本块空间里找最近邻”，那么 Graph RAG 更像“先组织知识，再沿知识结构做检索和汇总”。一个简化表达可以写成：</p><div class="formula"><div class="formula-math">P(y | q) = Σ_{c∈C(q)} P(c | q) · P(y | q, S_c)</div></div><p>这里 c 表示检索到的知识社区，S_c 表示该社区的摘要。它说明 Graph RAG 可以把社区级知识单元而不是单个 chunk 作为生成条件。优点是跨文档综合更强，缺点是离线构图、更新与调试成本都更高。</p></div><div class="figure"><img alt="GraphRAG 的知识图谱社区可视化示意。" src="assets/graphrag-ms.jpg"/><div class="caption">GraphRAG 的知识图谱社区可视化示意。<span class="source-note">来源：Microsoft GraphRAG 文档</span></div></div></div><div class="pane" id="interview-20"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：Graph RAG 和普通向量 RAG 的本质区别是什么？</summary><div class="answer"><p>普通 RAG 主要在 chunk 级向量空间中找相似内容；Graph RAG 先把知识组织成图，再基于实体关系和社区摘要做检索与汇总。</p></div></details><details class="qa"><summary>问题 2：为什么 Graph RAG 更适合抽象问题？</summary><div class="answer"><p>因为抽象问题往往不对应单个精确 chunk，而需要跨文档关系整合。Graph RAG 的社区摘要和图结构更适合这种全局汇总。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-20"><h3>备忘录</h3><p>记录你对实体关系抽取、社区摘要和跨文档关系检索的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-21"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 6. Agentic RAG</h2><p>问题拆解、工具路由、按需检索与反思，让 RAG 从静态流水线变成带规划能力的系统。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-21">概念速通</button><button class="tab-btn" data-pane="interview-21">面经速通</button></div><div class="pane active" id="concept-21"><div class="card"><p>Agentic RAG 的核心是：不要默认“一个 query 检索一次就结束”。复杂问题可能需要先拆解，再分别检索；还可能需要在检索后判断证据是否足够，不够就继续检；甚至需要决定该查向量库、SQL、知识图谱还是 Web。也就是说，检索流程不再是静态模板，而是由模型动态决定下一步动作。</p><p>它的价值在于更适合多跳问题、复杂综合问题和多工具协同场景；代价是时延更高、状态更复杂、调试更难。所以 Agentic RAG 不是“永远优于普通 RAG”，而是用复杂度换鲁棒性和相关性。</p></div><div class="formula"><div class="formula-math">a_t ~ π(a | s_t),   s_t+1 = T(s_t, a_t)</div><p>Agentic RAG 的关键不再是“一次检索一次生成”，而是让系统根据中间状态选择下一步动作，例如继续检索、改写问题、调用工具或停止。</p></div><div class="figure"><img alt="Agentic RAG 常见管线：先分解问题，再多路检索并汇总。" src="assets/rag-workflow-hf.png"/><div class="caption">Agentic RAG 常见管线：先分解问题，再多路检索并汇总。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div><div class="callout"><h4>Agentic RAG 和普通 RAG 的差别</h4><ul><li>普通 RAG 更像固定流水线；Agentic RAG 会根据中间结果继续决策。</li><li>动作空间越丰富，能力上限越高，但调试和评估也更难。</li><li>真正落地时要控制循环次数、工具权限和失败兜底。</li></ul></div></div><div class="pane" id="interview-21"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：Agentic RAG 和普通 RAG 的核心区别是什么？</summary><div class="answer"><p>普通 RAG 大多是固定链路，Agentic RAG 允许模型动态决定是否拆问题、是否重写 query、是否补充检索和是否校验证据。</p></div></details><details class="qa"><summary>问题 2：Agentic RAG 的代价是什么？</summary><div class="answer"><p>时延更高、状态更复杂、失败路径更多、调试和观测成本更大。</p></div></details><details class="qa"><summary>为什么 Agentic RAG 不一定总比普通 RAG 好？</summary><div class="answer"><p>因为它虽然上限更高，但也更贵、更慢、更难评估。问题如果本来只需要一次检索就能回答，复杂 agent 反而会引入不必要的不稳定性。</p></div></details><details class="qa"><summary>Agentic RAG 最重要的工程约束是什么？</summary><div class="answer"><p>要控制动作空间、循环次数、工具权限和失败兜底，否则系统很容易出现延迟失控或错误链式放大。</p></div></details></div><div class="memo-card" data-memo-section="sec-21"><h3>备忘录</h3><p>记录你对问题拆解、工具路由和多轮检索控制的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-22"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 7. Query Rewrite</h2><p>检索前先改写用户问题，让 query 更适合召回相关证据。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-22">概念速通</button><button class="tab-btn" data-pane="interview-22">面经速通</button></div><div class="pane active" id="concept-22"><div class="card"><p>用户问题是为交流写的，不一定是为检索写的。Query Rewrite 的目标，就是在不改变用户真实意图的前提下，把问题翻译成更适合检索器理解的表达。常见形式包括：术语归一、补全隐含约束、生成多个不同角度的查询。</p><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">rewrite_prompt = f"""
+请把下面用户问题改写成更适合检索的查询语句。
+要求：
+1. 保留原意
+2. 补全隐含的技术关键词
+3. 不要直接回答问题
+4. 输出 3 条不同风格的检索查询
+
+用户问题：
+{question}
+"""</code></pre></div><p>风险在于改写过度——如果为了召回而瞎补约束，反而会把检索带偏。所以 Query Rewrite 的边界是“增强检索表达”，不是“替用户改意图”。</p></div><div class="formula"><div class="formula-math">q′ = Rewrite(q, history, intent)</div><p>Query Rewrite 的目标不是把问题写得更漂亮，而是把用户意图改写成更适合检索系统召回证据的表达。</p></div><div class="figure"><img alt="查询改写通常发生在检索前，目的是扩大召回与提高匹配率。" src="assets/rag-workflow-hf.png"/><div class="caption">查询改写通常发生在检索前，目的是扩大召回与提高匹配率。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div><div class="callout"><h4>Rewrite 何时最有效</h4><ul><li>用户问题过短、带代词、省略上下文时最有效。</li><li>企业搜索中同义词、别名、产品代号很多时也很有效。</li><li>但重写过强会引入偏置，因此最好同时保留原 query 做并行检索。</li></ul></div></div><div class="pane" id="interview-22"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：为什么要做 query rewrite？</summary><div class="answer"><p>因为用户问题常常太口语、太模糊或术语不标准，不一定适合直接拿去检索。</p></div></details><details class="qa"><summary>问题 2：query rewrite 的风险是什么？</summary><div class="answer"><p>风险是改写过度、偏离原问题，或者引入模型凭空补出来的约束，导致召回跑偏。</p></div></details><details class="qa"><summary>Query Rewrite 和 Query Expansion 的区别是什么？</summary><div class="answer"><p>Rewrite 更强调把原问题改写成更适合检索的表达；Expansion 更强调在原问题周围补充近义词、别名或相关术语。</p></div></details><details class="qa"><summary>为什么 Rewrite 经常和原 query 并行使用？</summary><div class="answer"><p>因为重写可能带来偏置。把原 query 与重写 query 一起检索，再融合结果，通常更稳。</p></div></details></div><div class="memo-card" data-memo-section="sec-22"><h3>备忘录</h3><p>记录你对 Query Rewrite、术语归一和检索前查询增强的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-23"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 8. HyDE</h2><p>先生成一篇“假想答案文档”，再用这篇文档做向量检索。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-23">概念速通</button><button class="tab-btn" data-pane="interview-23">面经速通</button></div><div class="pane active" id="concept-23"><div class="card"><p>HyDE 的全称是 Hypothetical Document Embeddings。它不直接对 query 编码，而是先让生成模型根据 query 写出一篇假想答案文档，然后对这篇文档编码，再拿它去和真实文档向量做相似度匹配。这样做的理由是：短 query 往往太稀疏，直接编码不一定好；而假想文档更像真实知识片段，更容易和语料库里的真实文档对齐。</p><div class="formula"><div class="formula-math">v_q = f(d̂),    d̂ = LLM(q)</div></div><p>这里 d̂ 是由问题生成出的假想文档，f(·) 是检索编码器。HyDE 本质上把“query → 检索”变成“先生成更像文档的表示 → 再检索”。它特别适合零样本 dense retrieval 场景，但如果生成出的假想文档偏离原意，检索也会跟着偏。</p></div><div class="figure"><img alt="HyDE 的核心仍是“先构造有利于召回的中间表示，再检索真实文档”。" src="assets/rag-workflow-hf.png"/><div class="caption">HyDE 的核心仍是“先构造有利于召回的中间表示，再检索真实文档”。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div></div><div class="pane" id="interview-23"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：HyDE 和普通 query embedding 的区别是什么？</summary><div class="answer"><p>普通 dense retrieval 直接编码 query，HyDE 先生成一篇假想文档，再对这篇文档编码。</p></div></details><details class="qa"><summary>问题 2：HyDE 的潜在问题是什么？</summary><div class="answer"><p>如果假想文档生成得不准，就会把检索方向带偏，所以它的效果依赖生成质量和检索编码器质量。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-23"><h3>备忘录</h3><p>记录你对 HyDE 的桥接思想、适用场景和潜在风险的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-24"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 9. RAG-Fusion</h2><p>围绕同一个问题生成多条 query，多路检索，再用 RRF 等方法融合结果。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-24">概念速通</button><button class="tab-btn" data-pane="interview-24">面经速通</button></div><div class="pane active" id="concept-24"><div class="card"><p>RAG-Fusion 的关键思想是：不要只检索一个 query，而是从多个角度重写同一个问题，再把多路结果融合起来。这样做能提高 raw recall，尤其适合歧义问题、模糊问题和多角度问题。最常见的融合方法之一是 Reciprocal Rank Fusion（RRF）：</p><div class="formula"><div class="formula-math">RRF(d) = Σ_i=1..m 1 / (k + rank_i(d))</div></div><p>其中 m 是查询条数，\mathrm{rank}_i(d) 是文档 d 在第 i 条 query 结果中的名次，k 是平滑常数。这个式子表达的是：如果一篇文档在多条 query 结果里都排得靠前，它的融合得分就会更高。</p><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">def reciprocal_rank_fusion(rank_lists, k=60):
+    scores = {}
+    for ranked_docs in rank_lists:
+        for rank, doc_id in enumerate(ranked_docs, start=1):
+            scores[doc_id] = scores.get(doc_id, 0.0) + 1.0 / (k + rank)
+    return sorted(scores.items(), key=lambda x: x[1], reverse=True)</code></pre></div><p>它的局限也很现实：多 query 带来更高检索开销，后续 reranking 和上下文截断还会继续影响最终效果，所以 recall 提升不一定线性转化成答案质量提升。</p></div><div class="figure"><img alt="RAG-Fusion 通常结合多路查询与结果融合。" src="assets/rag-workflow-hf.png"/><div class="caption">RAG-Fusion 通常结合多路查询与结果融合。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div></div><div class="pane" id="interview-24"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：RAG-Fusion 和 multi-query retrieval 有什么关系？</summary><div class="answer"><p>RAG-Fusion 通常先生成多条 query，再分别检索，然后用 RRF 等方法融合结果，可以看成 multi-query retrieval 的更明确融合版。</p></div></details><details class="qa"><summary>问题 2：RAG-Fusion 一定能提升最终回答吗？</summary><div class="answer"><p>不一定。它更容易提升 raw recall，但后续 rerank、上下文截断和生成器利用效率都会影响最终收益。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-24"><h3>备忘录</h3><p>记录你对多 query 检索、RRF 融合以及 recall 与端到端收益差异的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-25"><div class="section-head"><div class="chapter-tag">第三章 </div><h2>第三章 · 10. 企业级 RAG 工程优化</h2><p>企业级 RAG 和 Demo RAG 的差别，为什么上线后真正难的是治理、权限、缓存、评估和可观测性。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-25">概念速通</button><button class="tab-btn" data-pane="interview-25">面经速通</button></div><div class="pane active" id="concept-25"><div class="card"><p>企业级 RAG 和本地 Demo 最大的区别，不在于是不是用了更大的模型，而在于它必须同时满足：稳定、可扩展、可观测、可治理、可控成本和可审计。真正的难点往往不是“能不能答出来”，而是：权限怎么隔离，知识更新怎么同步，坏答案能不能回溯，热点查询怎么缓存，不同租户如何隔离，召回率和时延怎么平衡。</p><p>更成熟的企业级架构通常会把系统拆成：数据源层 → 解析清洗层 → chunk / metadata 层 → embedding / index 层 → retrieval / reranking 层 → answer composition 层 → monitoring &amp; governance 层。把这些层拆开，才能在出问题时快速定位，而不是把整个系统当成黑箱。</p><p>因此，企业级优化的重点并不只是“换更强模型”，而是数据标准化、权限治理、缓存、日志与 tracing、离在线评估闭环、坏 case 回流与持续更新机制。</p></div><div class="formula"><div class="formula-math">T_total = T_parse + T_retrieve + T_rerank + T_generate</div><p>企业级 RAG 通常要把链路拆开看延迟与成本，不然很难定位系统瓶颈到底在检索、重排还是生成。</p></div><div class="figure"><img alt="企业级 RAG 需要把检索、权限、缓存、监控与治理放进同一工程闭环。" src="assets/rag-workflow-hf.png"/><div class="caption">企业级 RAG 需要把检索、权限、缓存、监控与治理放进同一工程闭环。<span class="source-note">来源：Hugging Face Cookbook《Advanced RAG》</span></div></div><div class="callout"><h4>企业级 RAG 的关注点</h4><ul><li>线上系统看整体 SLA，不只看离线正确率。</li><li>要同时看质量、延迟、成本、可观测性与权限边界。</li><li>工程上最值钱的是能定位问题，而不是只会调一个 embedding 模型。</li></ul></div></div><div class="pane" id="interview-25"><div class="qa-toolbar"><p>围绕本小节核心概念、工程权衡与高频追问来回答。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>问题 1：企业级 RAG 和 Demo 版 RAG 的核心差别是什么？</summary><div class="answer"><p>Demo 版关心能不能回答，企业级 RAG 关心的是全链路可靠性，包括权限、治理、观测、成本、更新、缓存、容灾和审计。</p></div></details><details class="qa"><summary>问题 2：从 0 到 1 设计企业级 RAG，你会怎么分层？</summary><div class="answer"><p>我会按数据入口、预处理、索引、检索、重排、生成、治理与监控分层，每层有独立指标和回退方案。</p></div></details><details class="qa"><summary>问题 3：为什么企业级 RAG 必须有治理层？</summary><div class="answer"><p>因为企业不仅关心答案质量，还关心权限、合规、审计、来源追踪、租户隔离和风险控制。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-25"><h3>备忘录</h3><p>记录你对企业级 RAG、权限治理、缓存、监控、离在线评估与坏 case 回流的理解。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<section class="section" id="sec-26"><div class="section-head"><div class="chapter-tag">第四章导言</div><h2>第四章导言 · 多模态与计算机视觉的学习主线</h2><p>这一章从视觉表征学习讲起，依次进入 CNN/ResNet、ViT、CLIP、BLIP、MLLM、VQA/OCR、检测分割以及扩散模型。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-26">概念速通</button><button class="tab-btn" data-pane="interview-26">面经速通</button></div><div class="pane active" id="concept-26"><div class="card"><p>多模态与计算机视觉这一章，不是把很多模型名堆在一起，而是讲三条能力链：第一条是<strong>视觉表征链</strong>，也就是 CNN、ResNet、ViT 如何把像素变成高层语义特征；第二条是<strong>图文对齐链</strong>，也就是 CLIP、BLIP 如何把图像和文本放到同一表示空间；第三条是<strong>视觉进入大模型链</strong>，也就是视觉编码器、桥接层和 LLM 怎样组成多模态大模型。</p><p>阅读顺序建议是：先懂经典视觉 backbone，再看 ViT，再理解 CLIP/BLIP 的图文对齐，然后再进入 MLLM、VQA/OCR 和扩散模型。这样你在面试里才不会把“视觉表征学习”“跨模态对齐”“多模态生成”混成一团。</p></div><div class="figure"><img alt="多模态学习主线图：图像与文本经过不同编码器映射到共享空间。" src="assets/clip-clean.png"/><div class="caption">多模态学习主线图：图像与文本经过不同编码器映射到共享空间。<span class="source-note">来源：Radford et al., CLIP（ICML 2021），已裁切为图示区域</span></div></div><div class="callout"><h4>第四章建议的学习顺序</h4><ul><li>先把视觉 backbone 搞懂：CNN / ResNet / ViT。</li><li>再看跨模态对齐：CLIP、BLIP、MLLM。</li><li>最后看具体任务：VQA、文档理解、检测分割、扩散生成。</li></ul></div></div><div class="pane" id="interview-26"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>这一章最核心的三条主线是什么？</summary><div class="answer"><p>视觉表征学习、图文对齐、多模态大模型接入。</p></div></details><details class="qa"><summary>为什么学多模态前要先学经典视觉模型？</summary><div class="answer"><p>因为后面的 CLIP、BLIP、LLaVA 本质上都依赖视觉 encoder 抽特征。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details></div><div class="memo-card" data-memo-section="sec-26"><h3>备忘录</h3><p>记录第四章整体结构与学习顺序。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-27"><div class="section-head"><div class="chapter-tag">第四章 · 1</div><h2>第四章 · 1. 多模态基础概念与核心任务</h2><p>理解、对齐、生成是多模态系统最核心的三类任务。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-27">概念速通</button><button class="tab-btn" data-pane="interview-27">面经速通</button></div><div class="pane active" id="concept-27"><div class="card"><p>多模态系统处理的不只是图像和文字“同时出现”，而是要解决不同模态之间的表示对齐和联合推理。最典型的任务可以分成三类：<strong>理解</strong>，如视觉问答和文档理解；<strong>对齐</strong>，如图文检索和图文匹配；<strong>生成</strong>，如图像描述和文生图。</p><p>工程上，一个典型多模态系统通常包含 vision encoder、bridge 和 LLM 三部分：视觉编码器负责抽图像特征，桥接层负责把视觉特征映射到共享或语言空间，语言模型负责推理与输出。</p></div><div class="formula"><div class="formula-math">P(y | x_text, x_image)</div><p>多模态任务的最小形式，就是让输出同时依赖文本输入与图像输入；后面各种架构差异，本质上都在解决如何表示和融合这两类信息。</p></div><div class="figure"><img alt="图文对齐任务示意图。" src="assets/clip-clean.png"/><div class="caption">图文对齐任务示意图。<span class="source-note">来源：Radford et al., CLIP（ICML 2021），已裁切为图示区域</span></div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">class MultimodalPipeline:
+    def __init__(self, vision_encoder, bridge, llm):
+        self.vision_encoder = vision_encoder
+        self.bridge = bridge
+        self.llm = llm
+
+    def forward(self, image, prompt):
+        visual_features = self.vision_encoder(image)
+        visual_tokens = self.bridge(visual_features)
+        return self.llm(prompt, visual_tokens)</code></pre></div><div class="callout"><h4>多模态基础最应该说清楚的三类任务</h4><ul><li>表示学习：把图像、文本等模态编码成可比较的表示。</li><li>对齐与检索：让图文在同一空间里匹配。</li><li>条件生成：在视觉证据条件下生成描述、答案或更长文本。</li></ul></div></div><div class="pane" id="interview-27"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>多模态模型和单模态视觉模型的本质区别是什么？</summary><div class="answer"><p>多模态模型还要解决不同模态间的表示对齐和联合推理问题。</p></div></details><details class="qa"><summary>多模态系统一般由哪几层组成？</summary><div class="answer"><p>通常包括视觉编码器、模态桥接层和语言模型。</p></div></details><details class="qa"><summary>多模态任务里“对齐”和“融合”有什么区别？</summary><div class="answer"><p>对齐强调不同模态是否能落到相近语义空间；融合强调模型在推理时如何联合使用这些模态表示。</p></div></details><details class="qa"><summary>为什么多模态模型常常需要 projector？</summary><div class="answer"><p>因为视觉编码器输出的特征维度、分布和语言模型的 token 表示空间通常不一致，projector 用来做桥接。</p></div></details></div><div class="memo-card" data-memo-section="sec-27"><h3>备忘录</h3><p>记录理解、对齐、生成三类任务的区别。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-28"><div class="section-head"><div class="chapter-tag">第四章 · 2</div><h2>第四章 · 2. 图像表示学习与经典视觉模型</h2><p>从卷积表征到层次化视觉特征。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-28">概念速通</button><button class="tab-btn" data-pane="interview-28">面经速通</button></div><div class="pane active" id="concept-28"><div class="card"><p>图像表示学习的目标，是把原始像素映射到更有语义的特征空间。低层通常学边缘和纹理，中层学局部部件和形状，高层才接近类别语义。也正因为存在这种层次化表示，视觉 backbone 才能迁移到检测、分割、多模态对齐等任务里。</p></div><div class="figure"><img alt="残差学习示意图。" src="assets/resnet-clean.png"/><div class="caption">残差学习示意图。<span class="source-note">来源：He et al., ResNet（CVPR 2016），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">y_i,j,k = Σ_u Σ_v Σ_c W_u,v,c,k · x_i+u,j+v,c + b_k</div><p>卷积本质上是一个局部感受野上的参数共享线性映射。</p></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class SimpleCNN(nn.Module):
+    def __init__(self, num_classes=10):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 16, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(16, 32, 3, padding=1), nn.ReLU(), nn.MaxPool2d(2),
+        )
+        self.classifier = nn.Linear(32 * 8 * 8, num_classes)
+
+    def forward(self, x):
+        feat = self.features(x)
+        feat = feat.view(x.size(0), -1)
+        return self.classifier(feat)</code></pre></div></div><div class="pane" id="interview-28"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>为什么图像表示学习强调层次化？</summary><div class="answer"><p>因为低层特征更偏边缘和纹理，中高层逐渐形成部件和语义。</p></div></details><details class="qa"><summary>为什么视觉 backbone 能迁移到其他任务？</summary><div class="answer"><p>因为中高层视觉特征具有通用性。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-28"><h3>备忘录</h3><p>记录 feature hierarchy 的含义。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-29"><div class="section-head"><div class="chapter-tag">第四章 · 3</div><h2>第四章 · 3. CNN、ResNet 与视觉特征提取</h2><p>残差学习如何缓解深层网络退化。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-29">概念速通</button><button class="tab-btn" data-pane="interview-29">面经速通</button></div><div class="pane active" id="concept-29"><div class="card"><p>ResNet 的关键贡献不是“更深”，而是提出了残差学习。与其直接拟合完整映射，不如拟合残差项，再通过 shortcut 把输入直接加回去。</p></div><div class="figure"><img alt="ResNet 残差块示意图。" src="assets/resnet-clean.png"/><div class="caption">ResNet 残差块示意图。<span class="source-note">来源：He et al., ResNet（CVPR 2016），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">y = F(x, {W_i}) + x</div><p>shortcut 给深层网络提供了更稳定的梯度通道。</p></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class BasicResidualBlock(nn.Module):
+    def __init__(self, channels):
+        super().__init__()
+        self.conv1 = nn.Conv2d(channels, channels, 3, padding=1)
+        self.bn1 = nn.BatchNorm2d(channels)
+        self.relu = nn.ReLU(inplace=True)
+        self.conv2 = nn.Conv2d(channels, channels, 3, padding=1)
+        self.bn2 = nn.BatchNorm2d(channels)
+
+    def forward(self, x):
+        identity = x
+        out = self.relu(self.bn1(self.conv1(x)))
+        out = self.bn2(self.conv2(out))
+        return self.relu(out + identity)</code></pre></div></div><div class="pane" id="interview-29"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>ResNet 到底解决了什么问题？</summary><div class="answer"><p>它解决的是深层网络的优化退化问题，而不只是过拟合。</p></div></details><details class="qa"><summary>为什么 shortcut 能让训练更稳定？</summary><div class="answer"><p>因为它提供了直接的信息和梯度通道。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-29"><h3>备忘录</h3><p>记录残差连接为什么有效。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-30"><div class="section-head"><div class="chapter-tag">第四章 · 4</div><h2>第四章 · 4. Vision Transformer（ViT）基础</h2><p>Patch、位置编码与全局注意力。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-30">概念速通</button><button class="tab-btn" data-pane="interview-30">面经速通</button></div><div class="pane active" id="concept-30"><div class="card"><p>ViT 的核心思想是把图像切成 patch，再把 patch 当成视觉 token 送进 Transformer。若输入图像大小为 H × W × C，patch 大小为 P × P，则 patch 数量为：</p></div><div class="figure"><img alt="ViT 将图像切成 patch 后送入 Transformer Encoder。" src="assets/vit-clean.png"/><div class="caption">ViT 将图像切成 patch 后送入 Transformer Encoder。<span class="source-note">来源：Dosovitskiy et al., ViT（ICLR 2021），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">N = HW / P²</div></div><div class="formula"><div class="formula-math">z₀ᶦ = E · x_patchᶦ + E_posᶦ</div></div><div class="formula"><div class="formula-math">Attention(Q, K, V) = softmax((QKᵀ) / √d_k) · V</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class PatchEmbedding(nn.Module):
+    def __init__(self, patch_size=16, in_chans=3, embed_dim=768):
+        super().__init__()
+        self.proj = nn.Conv2d(in_chans, embed_dim, kernel_size=patch_size, stride=patch_size)
+
+    def forward(self, x):
+        x = self.proj(x)
+        return x.flatten(2).transpose(1, 2)</code></pre></div></div><div class="pane" id="interview-30"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>ViT 为什么能不用卷积？</summary><div class="answer"><p>因为它把图像转成 patch token 后，直接用 Transformer 去建模 token 间关系。</p></div></details><details class="qa"><summary>ViT 和 CNN 的根本区别是什么？</summary><div class="answer"><p>CNN 依赖局部卷积，ViT 通过自注意力直接做全局交互。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-30"><h3>备忘录</h3><p>记录 patch token 化与全局建模的联系。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-31"><div class="section-head"><div class="chapter-tag">第四章 · 5</div><h2>第四章 · 5. 图文对齐与 CLIP</h2><p>对比学习、共享空间与 zero-shot。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-31">概念速通</button><button class="tab-btn" data-pane="interview-31">面经速通</button></div><div class="pane active" id="concept-31"><div class="card"><p>CLIP 通过图像编码器和文本编码器把两种模态映射到同一个表示空间，再通过对比学习让匹配图文更近、不匹配图文更远。</p></div><div class="figure"><img alt="CLIP 的图文对比学习流程图。" src="assets/clip-clean.png"/><div class="caption">CLIP 的图文对比学习流程图。<span class="source-note">来源：Radford et al., CLIP（ICML 2021），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">s_ij = (v_iᵀ t_j) / τ</div></div><div class="formula"><div class="formula-math">L_img = -(1/N) · Σ_i log [ exp(s_ii) / Σ_j exp(s_ij) ]</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+image_features = F.normalize(torch.randn(4, 512), dim=-1)
+text_features = F.normalize(torch.randn(4, 512), dim=-1)
+logits = image_features @ text_features.T
+print(logits.shape)</code></pre></div></div><div class="pane" id="interview-31"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>CLIP 为什么能做 zero-shot classification？</summary><div class="answer"><p>因为它把类别描述转成文本向量，再和图像向量比相似度。</p></div></details><details class="qa"><summary>CLIP 的训练目标和普通分类模型有什么根本区别？</summary><div class="answer"><p>普通分类模型优化标签监督；CLIP 优化图文对比学习。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-31"><h3>备忘录</h3><p>记录 CLIP 的共享空间与 zero-shot 逻辑。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-32"><div class="section-head"><div class="chapter-tag">第四章 · 6</div><h2>第四章 · 6. BLIP 与视觉语言预训练</h2><p>理解与生成统一。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-32">概念速通</button><button class="tab-btn" data-pane="interview-32">面经速通</button></div><div class="pane active" id="concept-32"><div class="card"><p>BLIP 的关键价值，是把视觉语言理解和视觉语言生成统一在一个训练框架里。它不只做图文对齐，还把图文匹配和语言建模目标一起纳入训练，并且显式处理 web 图文对中的噪声。</p></div><div class="figure"><img alt="BLIP 统一图像理解与生成的结构示意图。" src="assets/blip-clean.png"/><div class="caption">BLIP 统一图像理解与生成的结构示意图。<span class="source-note">来源：Li et al., BLIP（ICML 2022），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">L = λ1·L_ITC + λ2·L_ITM + λ3·L_LM</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">loss = (
+    lambda_itc * loss_image_text_contrastive +
+    lambda_itm * loss_image_text_matching +
+    lambda_lm  * loss_language_modeling
+)
+loss.backward()</code></pre></div></div><div class="pane" id="interview-32"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>BLIP 相比 CLIP 的核心增量是什么？</summary><div class="answer"><p>BLIP 把理解任务和生成任务统一了，还显式处理了 web 数据噪声。</p></div></details><details class="qa"><summary>BLIP 为什么要做 caption bootstrapping？</summary><div class="answer"><p>因为原始网络图文对常常有噪声。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-32"><h3>备忘录</h3><p>记录 BLIP 的多任务目标。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-33"><div class="section-head"><div class="chapter-tag">第四章 · 7</div><h2>第四章 · 7. 多模态大模型（MLLM）基础框架</h2><p>视觉特征如何接入语言模型。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-33">概念速通</button><button class="tab-btn" data-pane="interview-33">面经速通</button></div><div class="pane active" id="concept-33"><div class="card"><p>MLLM 的关键不在于“视觉模型 + 语言模型”这句口号，而在于如何把连续视觉特征映射到 LLM 能消费的表示空间。</p></div><div class="figure"><img alt="MLLM / LLaVA 的视觉编码器 + 投影层 + LLM 架构示意图。" src="assets/llava-clean.png"/><div class="caption">MLLM / LLaVA 的视觉编码器 + 投影层 + LLM 架构示意图。<span class="source-note">来源：LLaVA 项目文档 / 论文图示，已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">z_v = W_p · h_v</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+import torch.nn as nn
+
+class VisionToLLMProjector(nn.Module):
+    def __init__(self, vision_dim=1024, llm_dim=4096):
+        super().__init__()
+        self.proj = nn.Linear(vision_dim, llm_dim)
+
+    def forward(self, vision_features):
+        return self.proj(vision_features)</code></pre></div></div><div class="pane" id="interview-33"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>MLLM 的核心难点是什么？</summary><div class="answer"><p>核心难点在于如何把连续视觉特征有效映射到语言模型能利用的表示空间。</p></div></details><details class="qa"><summary>LLaVA 为什么值得讲？</summary><div class="answer"><p>因为它提供了一条很清晰的 MLLM 路线：视觉编码器 + 投影层 + LLM。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-33"><h3>备忘录</h3><p>记录视觉 token 如何进入 LLM。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-34">
+<div class="section-head"><div class="chapter-tag">第四章 · 8</div><h2>第四章 · 8. 图像描述、视觉问答与文档理解</h2><p>Caption、VQA、OCR 与版面理解。</p></div>
+<div class="tabs"><button class="tab-btn active" data-pane="concept-34">概念速通</button><button class="tab-btn" data-pane="interview-34">面经速通</button></div>
+<div class="pane active" id="concept-34">
+<div class="card">
+<p>这一节其实包含三类相关但不相同的任务：图像描述是“只给图，不给问题”，要求模型生成一段自然语言描述；视觉问答是“给图也给问题”，要求模型在视觉证据与语言条件的共同约束下输出答案；文档理解则更强调版面结构、文字内容与视觉元素之间的联合建模，例如表格、票据、表单、试卷和 PDF 页面。</p>
+<p>三者的共同点，是都需要把视觉信息转成语言模型能消费的表示；差别在于 supervision 形式不同。Caption 更像条件生成，VQA 更像多模态条件问答，而文档理解往往还要显式处理 OCR、layout、reading order 和区域级表示。如果面试里只说“都是看图说话”，通常会被继续追问到任务定义、输入输出和误差来源。</p>
+</div>
+<div class="figure">
+<img alt="LayoutLMv3 在文档理解中联合建模文本、版面与图像特征。" src="assets/layoutlmv3-clean.png"/>
+<div class="caption">文档理解中的联合建模示意。<span class="source-note">来源：LayoutLMv3 论文图示，已裁切为图示区域</span></div>
+</div>
+<div class="formula"><div class="formula-math">P(y | I) = Π_t=1..T P(y_t | y_&lt;t, I)</div><p>这是图像描述最常见的自回归生成形式：在图像 I 的条件下，逐 token 生成描述序列。</p></div>
+<div class="formula"><div class="formula-math">P(a | I, q)</div><p>这是视觉问答的最小形式：答案 a 同时依赖图像 I 和问题 q，因此它天然比 caption 多一个语言条件。</p></div>
+<div class="callout"><h4>这一节最容易混淆的三件事</h4><ul>
+<li><strong>Caption</strong> 关注“生成一段描述”，重点是覆盖主要物体、动作与场景关系。</li>
+<li><strong>VQA</strong> 关注“针对问题取证并回答”，重点是视觉定位、问题理解和多步推理。</li>
+<li><strong>Document Understanding</strong> 不只是 OCR，更要利用版面布局、区域关系和文档结构。</li>
+</ul></div>
+<div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">def vqa_pipeline(image, question, vision_encoder, language_model):
+    visual_tokens = vision_encoder(image)
+    return language_model(question, visual_tokens)</code></pre></div>
+</div>
+<div class="pane" id="interview-34">
+<div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div>
+<details class="qa"><summary>图像描述和 VQA 的核心差别是什么？</summary><div class="answer"><p>图像描述是无显式问题条件的 image-to-text 生成；VQA 是在“图像 + 问题”的双条件下输出答案，因此它更强调取证与条件推理。</p></div></details>
+<details class="qa"><summary>为什么文档理解不能简单等同于 OCR？</summary><div class="answer"><p>OCR 主要解决“把字读出来”，而文档理解还要利用版面布局、区域关系、阅读顺序和结构信息，最终服务于字段抽取、表格理解或问答。</p></div></details>
+<details class="qa"><summary>做多页 PDF 文档问答时，真正难点在哪？</summary><div class="answer"><p>难点通常在跨页引用、表格与正文混排、OCR 噪声、版面结构破坏，以及如何把页面级视觉信息和文本级检索结合起来。</p></div></details>
+<details class="qa"><summary>这类任务在工程上最常见的误差来源是什么？</summary><div class="answer"><p>常见误差来源包括 OCR 错字、区域裁剪不准、问题和视觉证据对不上、长文档上下文拼接混乱，以及表单字段名和值的匹配错误。</p></div></details>
+</div>
+<div class="memo-card" data-memo-section="sec-34"><h3>备忘录</h3><p>记录 caption、VQA 和文档理解三者的区别，以及你觉得最容易被问深的一点。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div>
+</section><section class="section" id="sec-35"><div class="section-head"><div class="chapter-tag">第四章 · 9</div><h2>第四章 · 9. 目标检测、图像分割与 OCR 基础</h2><p>DETR、像素级任务与 OCR 流水线。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-35">概念速通</button><button class="tab-btn" data-pane="interview-35">面经速通</button></div><div class="pane active" id="concept-35"><div class="card"><p>目标检测要同时回答“图里有什么”和“它在哪”；图像分割进一步要求输出像素级区域；OCR 则关注从图像中提取文字。DETR 的关键转折，是把目标检测写成集合预测问题。</p></div><div class="figure"><img alt="DETR 检测框架示意图。" src="assets/detr-clean.png"/><div class="caption">DETR 检测框架示意图。<span class="source-note">来源：Carion et al., DETR（ECCV 2020），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">σ̂ = argmin_σ Σ_i L_match(y_i, ŷ_σ(i))</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">def detection_pipeline(image, backbone, detector_head):
+    features = backbone(image)
+    boxes, classes = detector_head(features)
+    return boxes, classes</code></pre></div></div><div class="pane" id="interview-35"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>DETR 为什么重要？</summary><div class="answer"><p>因为它把目标检测统一成 set prediction 问题，用 Transformer 直接输出目标集合。</p></div></details><details class="qa"><summary>OCR 和目标检测有什么关系？</summary><div class="answer"><p>很多 OCR 流水线先做文本检测，再做文本识别。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-35"><h3>备忘录</h3><p>记录检测、分割、OCR 三者的边界。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section><section class="section" id="sec-36"><div class="section-head"><div class="chapter-tag">第四章 · 10</div><h2>第四章 · 10. 扩散模型（Diffusion Model）与图像生成</h2><p>前向加噪、反向去噪与现代图像生成。</p></div><div class="tabs"><button class="tab-btn active" data-pane="concept-36">概念速通</button><button class="tab-btn" data-pane="interview-36">面经速通</button></div><div class="pane active" id="concept-36"><div class="card"><p>扩散模型的核心思想是：前向过程逐步给数据加噪，把真实图像变成近似高斯噪声；反向过程学习逐步去噪，把噪声还原成图像。</p></div><div class="figure"><img alt="扩散模型前向加噪与反向去噪过程示意图。" src="assets/ddpm-clean.png"/><div class="caption">扩散模型前向加噪与反向去噪过程示意图。<span class="source-note">来源：Ho et al., DDPM（NeurIPS 2020），已裁切为图示区域</span></div></div><div class="formula"><div class="formula-math">q(x_t | x_t-1) = N(x_t ; √(1-β_t)·x_t-1, β_t I)</div></div><div class="formula"><div class="formula-math">pθ(x_t-1 | x_t) = N(x_t-1 ; μθ(x_t,t), Σθ(x_t,t))</div></div><div class="formula"><div class="formula-math">L = E_[x0, ε, t] [ || ε - εθ(x_t, t) ||²₂ ]</div></div><div class="codeblock"><div class="codehead"><span class="lang">python</span><button class="copy-btn">复制</button></div><pre><code class="language-python">import torch
+
+def q_sample(x0, t, noise, alpha_bar):
+    return alpha_bar[t].sqrt() * x0 + (1 - alpha_bar[t]).sqrt() * noise
+
+x0 = torch.randn(2, 3, 32, 32)
+noise = torch.randn_like(x0)
+alpha_bar = torch.linspace(0.99, 0.1, 1000)
+xt = q_sample(x0, 100, noise, alpha_bar)</code></pre></div></div><div class="pane" id="interview-36"><div class="qa-toolbar"><p>围绕定义、公式、工程取舍与高频追问来复习。</p><button class="toggle-all">切换全览 / 折叠</button></div><details class="qa"><summary>扩散模型为什么能生成高质量图像？</summary><div class="answer"><p>因为它把复杂生成过程拆成了很多小步去噪，每一步只学局部恢复方向。</p></div></details><details class="qa"><summary>为什么很多扩散模型选择预测噪声而不是直接预测原图？</summary><div class="answer"><p>因为在 DDPM 框架下，预测噪声会让训练目标更稳定。</p></div></details><details class="qa"><summary>这节内容最容易和什么概念混淆？</summary><div class="answer"><p>答题时先说它解决的问题，再说它和相邻方法在结构、训练目标或使用场景上的区别。只背名词最容易被继续追问。</p></div></details><details class="qa"><summary>这个方法真正落地时最常见的失败点是什么？</summary><div class="answer"><p>最常见的问题通常不是“概念不懂”，而是参数选型、数据分布、资源约束和评估方式没有跟上。面试里把这一层说出来会更像做过工程。</p></div></details></div><div class="memo-card" data-memo-section="sec-36"><h3>备忘录</h3><p>记录前向加噪、反向去噪和噪声预测的关系。</p><textarea class="memo-textarea" placeholder="在这里记录你对本小节的私人备忘录……"></textarea><div class="memo-row"><div class="memo-meta">尚未保存</div><div><button class="primary-btn memo-save">保存备忘录</button> <button class="secondary-btn memo-clear">清空本节</button></div></div></div></section>
+<div class="memo-modal" id="memo-modal"><div class="memo-modal-panel"><div class="memo-modal-head"><h3>备忘录总览</h3><button class="memo-modal-close" id="memo-modal-close">关闭</button></div><div class="memo-summary-list" id="memo-summary-list"></div><div class="memo-empty" id="memo-empty">你还没有记录任何备忘录。</div></div></div>
+</div></main></div></body>
+</html>
